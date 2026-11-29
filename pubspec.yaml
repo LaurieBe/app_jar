@@ -42,7 +42,7 @@ dependencies:
   path_provider: ^2.0.11
   open_file: ^3.5.0
   provider: ^6.0.5
-  sqflite_common_ffi: ^2.4.0+2
+  http: ^1.2.2
 
 dev_dependencies:
   flutter_test:

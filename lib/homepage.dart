@@ -1,13 +1,10 @@
-import 'dart:convert';
 import 'dart:developer';
-import 'dart:io'; // /!\ unsupported by web app
+// /!\ unsupported by web app
 import 'package:app_jar/area.dart';
 import 'package:app_jar/model.dart';
-import 'package:app_jar/plant.dart';
 import 'package:app_jar/plantlistpage.dart';
 import 'package:app_jar/database_helper.dart';
 import 'package:flutter/material.dart';
-import 'package:csv/csv.dart';
 import 'package:provider/provider.dart';
 
 class HomePage extends StatelessWidget {

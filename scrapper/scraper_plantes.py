@@ -31,17 +31,24 @@ from config import SEARCH_BASE_URL, HEADERS, DELAI_ENTRE_REQUETES, DB_PATH, SEAR
 # LISTE DES URLs À SCRAPER
 # ─────────────────────────────────────────────
 
-def get_urls_from_search(search_text: str) -> list:
-    search_url = f"{SEARCH_BASE_URL}?q={search_text}"
-
-    response = requests.get(search_url)
-    if response.status_code == 200: 
-        data = response.json()
-        URLS = [item['url'] for item in data if item.get("type") == "product"]
-
-    else :
-        print(f"Erreur lors de la requête : {response.status_code}")
-    return URLS
+def get_urls_from_search(search_text: str) -> list[str]:
+    response = requests.get(
+        SEARCH_BASE_URL,
+        params={"q": search_text},
+        headers=HEADERS,
+        timeout=15,
+    )
+    response.raise_for_status()
+    data = response.json()
+    if not isinstance(data, list):
+        raise ValueError("Le service de recherche a retourné un format invalide.")
+    return [
+        item["url"]
+        for item in data
+        if isinstance(item, dict)
+        and item.get("type") == "product"
+        and isinstance(item.get("url"), str)
+    ]
 
 
 # ─────────────────────────────────────────────
@@ -54,14 +61,14 @@ def scraper_fiche(url: str) -> dict | None:
     Retourne un dictionnaire avec toutes les caractéristiques trouvées,
     ou None si la page n'a pas pu être chargée.
     """
-    print(f"\n🌿 Scraping : {url}")
+    print(f"\nScraping : {url}")
 
     try:
         response = requests.get(url, headers=HEADERS, timeout=15)
-        print(f"  ✅ Page chargée avec succès (code {response.status_code})")
+        print(f"  [OK] Page chargée avec succès (code {response.status_code})")
         response.raise_for_status()
     except requests.RequestException as e:
-        print(f"  ❌ Erreur de connexion : {e}")
+        print(f"  [ERREUR] Erreur de connexion : {e}")
         return None
 
     soup = BeautifulSoup(response.text, "html.parser")
@@ -71,11 +78,14 @@ def scraper_fiche(url: str) -> dict | None:
     # ── Nom de la plante ──────────────────────────────────────────────
     h1 = soup.find("h1")
     plante["nom_complet"] = h1.get_text(strip=True) if h1 else None
-    print(f"  📌 Nom complet : {plante['nom_complet']}")
+    print(f"  Nom complet : {plante['nom_complet']}")
 
     # Nom Latin
     h2 = soup.find("h2")
-    h2.span.decompose()
+    if h2:
+        span = h2.find("span")
+        if span:
+            span.decompose()
     plante["nom_latin"] = h2.get_text(strip=True) if h2 else None
 
     # ── Caractéristiques techniques ───────────────────────────────────
@@ -140,8 +150,8 @@ def scraper_fiche(url: str) -> dict | None:
                                     plante[champ] = valeur[:300]  # limite à 300 chars
                                     break
     except AttributeError as e:
-        print(f"  ⚠️  Impossible d'extraire les caractéristiques : {e}")
-        print("  🔎 Caractéristiques techniques extraites")
+        print(f"  [ATTENTION] Impossible d'extraire les caractéristiques : {e}")
+        print("  Caractéristiques techniques extraites")
 
 
     # ── Description ───────────────────────────────────────────────────
@@ -160,7 +170,7 @@ def scraper_fiche(url: str) -> dict | None:
 
     plante["description"] = desc[:1000] if desc else None  # limite à 1000 chars
 
-    print(f"  ✅ Scraping terminé : {len([v for v in plante.values() if v])} champs remplis")
+    print(f"  [OK] Scraping terminé : {len([v for v in plante.values() if v])} champs remplis")
     return plante
 
 
@@ -169,7 +179,7 @@ def scraper_fiche(url: str) -> dict | None:
 # ─────────────────────────────────────────────
 
 def nettoyer_donnees(df: pd.DataFrame) -> pd.DataFrame:
-    print("\n🧹 Nettoyage des données...")
+    print("\nNettoyage des données...")
     
     # Remplacer les chaînes vides par NaN
     df = df.replace(r'^\s*$', None, regex=True)
@@ -177,7 +187,7 @@ def nettoyer_donnees(df: pd.DataFrame) -> pd.DataFrame:
     # Supprimer les doublons sur l'URL
     df = df.drop_duplicates(subset=['url'], keep='first')
     
-    print(f"  ✅ {len(df)} ligne(s) après nettoyage")
+    print(f"  [OK] {len(df)} ligne(s) après nettoyage")
     return df
 
 # ─────────────────────────────────────────────
@@ -216,14 +226,14 @@ def initialiser_base(conn: sqlite3.Connection):
         )
     """)
     conn.commit()
-    print("  ✅ Base SQLite initialisée")
+    print("  [OK] Base SQLite initialisée")
 
 
 def sauvegarder_en_base(df: pd.DataFrame, db_path: str):
     """
     Insère ou met à jour les plantes dans la base SQLite.
     """
-    print(f"\n💾 Sauvegarde dans '{db_path}'...")
+    print(f"\nSauvegarde dans '{db_path}'...")
 
     conn = sqlite3.connect(db_path)
     initialiser_base(conn)
@@ -259,7 +269,7 @@ def sauvegarder_en_base(df: pd.DataFrame, db_path: str):
 
     # Vérification
     total = conn.execute("SELECT COUNT(*) FROM plantes").fetchone()[0]
-    print(f"  ✅ {total} plante(s) au total dans la base")
+    print(f"  [OK] {total} plante(s) au total dans la base")
 
     conn.close()
 
@@ -268,34 +278,42 @@ def sauvegarder_en_base(df: pd.DataFrame, db_path: str):
 # PROGRAMME PRINCIPAL
 # ─────────────────────────────────────────────
 
-def main():
-    print("=" * 55)
-    print("  🌸 Scraper Plantes ")
-    print("=" * 55)
+def scraper_recherche(search_text: str, limit: int | None = None) -> list[dict]:
+    search_text = search_text.strip()
+    if not search_text:
+        raise ValueError("Le texte de recherche ne peut pas être vide.")
+
+    urls = get_urls_from_search(search_text)
+    if limit is not None:
+        urls = urls[:limit]
 
     resultats = []
-
-    #lancer la recherche pour obtenir les URLs à scraper
-    URLS =get_urls_from_search(SEARCH_TEXT)
-
-    #scrapper les URLs
-    for i, url in enumerate(URLS):
+    for i, url in enumerate(urls):
         donnees = scraper_fiche(url)
         if donnees:
             resultats.append(donnees)
 
-        # Pause entre les requêtes (sauf pour la dernière)
-        if i < len(URLS) - 1:
-            print(f"  ⏳ Pause {DELAI_ENTRE_REQUETES}s...")
+        if i < len(urls) - 1:
+            print(f"  [PAUSE] {DELAI_ENTRE_REQUETES}s...")
             time.sleep(DELAI_ENTRE_REQUETES)
 
+    return resultats
+
+
+def main():
+    print("=" * 55)
+    print("  Scraper Plantes ")
+    print("=" * 55)
+
+    resultats = scraper_recherche(SEARCH_TEXT)
+
     if not resultats:
-        print("\n❌ Aucune donnée récupérée.")
+        print("\nAucune donnée récupérée.")
         return
 
     # Créer le DataFrame pandas
     df = pd.DataFrame(resultats)
-    print(f"\n📋 DataFrame créé : {df.shape[0]} ligne(s), {df.shape[1]} colonne(s)")
+    print(f"\nDataFrame créé : {df.shape[0]} ligne(s), {df.shape[1]} colonne(s)")
 
     # Nettoyer
     df = nettoyer_donnees(df)
@@ -303,7 +321,7 @@ def main():
     # Sauvegarder en SQLite
     sauvegarder_en_base(df, DB_PATH)
 
-    print(f"\n✨ Terminé ! Base de données : '{os.path.abspath(DB_PATH)}'")
+    print(f"\nTerminé ! Base de données : '{os.path.abspath(DB_PATH)}'")
 
 if __name__ == "__main__":
     main()
