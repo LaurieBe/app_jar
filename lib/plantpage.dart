@@ -44,12 +44,7 @@ class MyPlantCaracteristics extends StatelessWidget {
     //preparation contenu
     String scientificName = plantList[index].scientificName ?? "";
     String type = plantList[index].type ?? "";
-    String sizeAsText;
-    if (plantList[index].size == null) {
-      sizeAsText = "";
-    } else {
-      sizeAsText = '${plantList[index].size} m';
-    }
+    final sizeAsText = plantList[index].sizeLabel ?? "";
     String exposure = plantList[index].exposure ?? "";
     String hardiness = plantList[index].hardiness ?? "";
     String ph = plantList[index].ph ?? "";

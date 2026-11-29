@@ -401,7 +401,7 @@ class _SavedPlantListState extends State<_SavedPlantList> {
         final url = plant.sourceUrl;
         final isSaved = url != null && _savedUrls.contains(url);
         final isSaving = url != null && _savingUrls.contains(url);
-        final sizeAsText = plant.size == null ? null : '${plant.size} m';
+        final sizeAsText = plant.sizeLabel;
 
         return Row(
           mainAxisSize: MainAxisSize.min,
@@ -452,7 +452,7 @@ class _PlantListView extends StatelessWidget {
       itemCount: plantList.length,
       itemBuilder: (context, index) {
         final plant = plantList[index];
-        final sizeAsText = plant.size == null ? '' : '${plant.size} m';
+        final sizeAsText = plant.sizeLabel ?? '';
         return _OpenContainerWrapper(
           plantList: plantList,
           index: index,

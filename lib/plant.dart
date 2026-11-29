@@ -39,6 +39,35 @@ class Plant {
   final String? type;
   final double? size;
   final String? heightDescription;
+
+  String? get sizeLabel {
+    final description = heightDescription?.trim();
+    if (description != null && description.isNotEmpty) {
+      final withoutZeroDecimals = description.replaceAllMapped(
+        RegExp(r'(\d)[,.]0+(?=\D|$)'),
+        (match) => match.group(1)!,
+      );
+      return withoutZeroDecimals.replaceAllMapped(
+        RegExp(r'(\d)\.(\d)'),
+        (match) => '${match.group(1)},${match.group(2)}',
+      );
+    }
+
+    final height = size;
+    if (height == null) return null;
+
+    final isCentimeters = height < 1;
+    final displayedHeight = isCentimeters ? height * 100 : height;
+    final formattedHeight = displayedHeight
+        .toStringAsFixed(2)
+        .replaceAllMapped(
+          RegExp(r'(\d)[,.]0+(?=\D|$)'),
+          (match) => match.group(1)!,
+        )
+        .replaceAll('.', ',');
+    return '$formattedHeight ${isCentimeters ? 'cm' : 'm'}';
+  }
+
   final String? width;
   final String? growth;
   final String? exposure;
