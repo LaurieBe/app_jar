@@ -6,6 +6,22 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  test('estimate uses the scraper delay returned by the local API', () async {
+    final api = PlantScraperApi(
+      client: MockClient((request) async {
+        expect(request.url.path, '/search/estimate');
+        return http.Response(
+          jsonEncode({'estimated_seconds': 8}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    addTearDown(api.close);
+
+    expect(await api.estimateSearchDuration(), const Duration(seconds: 8));
+  });
+
   test('search sends the query and maps scraper results to plants', () async {
     final api = PlantScraperApi(
       client: MockClient((request) async {

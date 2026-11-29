@@ -130,7 +130,7 @@ class HomePage extends StatelessWidget {
 
       return Scaffold(
         appBar: AppBar(
-          title: const Text('Mon jardin'),
+          title: const Text("Lil'garden"),
           actions: <Widget>[
             IconButton(
               tooltip: 'Recharger',

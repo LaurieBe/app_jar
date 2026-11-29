@@ -4,6 +4,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import requests
 
+from config import DELAI_ENTRE_REQUETES
 from scraper_plantes import scraper_recherche
 
 HOST = "127.0.0.1"
@@ -14,6 +15,17 @@ MAX_RESULTS = 5
 class ScraperApiHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         request = urlsplit(self.path)
+        if request.path == "/search/estimate":
+            estimated_seconds = max(
+                1,
+                (MAX_RESULTS - 1) * DELAI_ENTRE_REQUETES,
+            )
+            self._send_json(
+                200,
+                {"estimated_seconds": estimated_seconds},
+            )
+            return
+
         if request.path != "/search":
             self._send_json(404, {"error": "Route introuvable."})
             return

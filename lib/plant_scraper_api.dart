@@ -14,15 +14,51 @@ class PlantScraperApi {
 
   final http.Client _client;
 
-  Future<List<Plant>> search(String query) async {
-    final uri = Uri(
-      scheme: 'http',
-      host: _host,
-      port: _port,
-      path: '/search',
-      queryParameters: {'q': query.trim()},
-    );
+  Future<Duration> estimateSearchDuration() async {
+    final response = await _get(_uri('/search/estimate'));
+    final body = jsonDecode(response.body);
+    if (body is! Map<String, dynamic> ||
+        body['estimated_seconds'] is! int ||
+        (body['estimated_seconds'] as int) <= 0) {
+      throw const FormatException('Durée estimée du scraper invalide.');
+    }
 
+    return Duration(seconds: body['estimated_seconds'] as int);
+  }
+
+  Future<List<Plant>> search(String query) async {
+    final response = await _get(
+      _uri('/search', {'q': query.trim()}),
+    );
+    final body = jsonDecode(response.body);
+    if (body is! List) {
+      throw const FormatException('La réponse du scraper doit être une liste.');
+    }
+
+    return body.map((record) {
+      if (record is! Map<String, dynamic>) {
+        throw const FormatException('Une fiche plante est invalide.');
+      }
+      final name = record['nom_complet'];
+      if (name is! String || name.trim().isEmpty) {
+        throw const FormatException('Une fiche plante ne contient pas de nom.');
+      }
+
+      return Plant(
+        name: name,
+        scientificName: _asText(record['nom_latin']),
+        size: _parseHeight(record['hauteur']),
+        exposure: _asText(record['exposition']),
+        hardiness: _asText(record['rusticite']),
+        ph: _asText(record['ph_sol']),
+        soil: _asText(record['type_sol']),
+        color: _asText(record['couleur_fleur']),
+        comment: _asText(record['description']),
+      );
+    }).toList();
+  }
+
+  Future<http.Response> _get(Uri uri) async {
     late final http.Response response;
     try {
       response = await _client.get(uri).timeout(_timeout);
@@ -52,33 +88,17 @@ class PlantScraperApi {
       }
       throw PlantScraperApiException(message);
     }
+    return response;
+  }
 
-    final body = jsonDecode(response.body);
-    if (body is! List) {
-      throw const FormatException('La réponse du scraper doit être une liste.');
-    }
-
-    return body.map((record) {
-      if (record is! Map<String, dynamic>) {
-        throw const FormatException('Une fiche plante est invalide.');
-      }
-      final name = record['nom_complet'];
-      if (name is! String || name.trim().isEmpty) {
-        throw const FormatException('Une fiche plante ne contient pas de nom.');
-      }
-
-      return Plant(
-        name: name,
-        scientificName: _asText(record['nom_latin']),
-        size: _parseHeight(record['hauteur']),
-        exposure: _asText(record['exposition']),
-        hardiness: _asText(record['rusticite']),
-        ph: _asText(record['ph_sol']),
-        soil: _asText(record['type_sol']),
-        color: _asText(record['couleur_fleur']),
-        comment: _asText(record['description']),
-      );
-    }).toList();
+  Uri _uri(String path, [Map<String, String>? queryParameters]) {
+    return Uri(
+      scheme: 'http',
+      host: _host,
+      port: _port,
+      path: path,
+      queryParameters: queryParameters,
+    );
   }
 
   void close() {
