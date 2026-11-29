@@ -1,15 +1,52 @@
 import 'dart:async';
 
 import 'package:animations/animations.dart';
+import 'package:app_jar/database_helper.dart';
 import 'package:app_jar/plant.dart';
 import 'package:app_jar/plantpage.dart';
 import 'package:app_jar/plant_scraper_api.dart';
 import 'package:flutter/material.dart';
+import 'package:sqflite/sqflite.dart' show DatabaseException;
 // /!\ unsupported by web app
 
-class PlantListPage extends StatelessWidget {
-  const PlantListPage({super.key, required this.plantList});
+class PlantListPage extends StatefulWidget {
+  const PlantListPage({
+    super.key,
+    required this.plantList,
+    this.onPlantSaved,
+  });
+
   final List<Plant> plantList;
+  final ValueChanged<Plant>? onPlantSaved;
+
+  @override
+  State<PlantListPage> createState() => _PlantListPageState();
+}
+
+class _PlantListPageState extends State<PlantListPage> {
+  late List<Plant> _plantList;
+
+  @override
+  void initState() {
+    super.initState();
+    _plantList = widget.plantList;
+  }
+
+  @override
+  void didUpdateWidget(covariant PlantListPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.plantList != widget.plantList) {
+      _plantList = widget.plantList;
+    }
+  }
+
+  void _handlePlantSaved(Plant plant) {
+    widget.onPlantSaved?.call(plant);
+    if (!_plantList.any((existing) => existing.sourceUrl == plant.sourceUrl)) {
+      _plantList.add(plant);
+    }
+    setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +61,10 @@ class PlantListPage extends StatelessWidget {
             onPressed: () {
               showSearch<void>(
                 context: context,
-                delegate: _PlantSearchDelegate(plantList: plantList),
+                delegate: _PlantSearchDelegate(
+                  plantList: _plantList,
+                  onPlantSaved: _handlePlantSaved,
+                ),
               );
             },
           ),
@@ -36,7 +76,7 @@ class PlantListPage extends StatelessWidget {
         ],
       ),
       body: _PlantListView(
-        plantList: plantList,
+        plantList: _plantList,
         emptyMessage: 'Aucune plante dans la collection.',
       ),
     );
@@ -44,9 +84,13 @@ class PlantListPage extends StatelessWidget {
 }
 
 class _PlantSearchDelegate extends SearchDelegate<void> {
-  _PlantSearchDelegate({required this.plantList});
+  _PlantSearchDelegate({
+    required this.plantList,
+    this.onPlantSaved,
+  });
 
   final List<Plant> plantList;
+  final ValueChanged<Plant>? onPlantSaved;
 
   @override
   String get searchFieldLabel => 'Rechercher une plante';
@@ -108,14 +152,20 @@ class _PlantSearchDelegate extends SearchDelegate<void> {
     return _OnlineSearchPrompt(
       key: ValueKey(searchText),
       query: searchText,
+      onPlantSaved: onPlantSaved,
     );
   }
 }
 
 class _OnlineSearchPrompt extends StatefulWidget {
-  const _OnlineSearchPrompt({super.key, required this.query});
+  const _OnlineSearchPrompt({
+    super.key,
+    required this.query,
+    this.onPlantSaved,
+  });
 
   final String query;
+  final ValueChanged<Plant>? onPlantSaved;
 
   @override
   State<_OnlineSearchPrompt> createState() => _OnlineSearchPromptState();
@@ -207,9 +257,9 @@ class _OnlineSearchPromptState extends State<_OnlineSearchPrompt> {
   @override
   Widget build(BuildContext context) {
     if (_results != null) {
-      return _PlantListView(
+      return _SavedPlantList(
         plantList: _results!,
-        emptyMessage: 'Aucun résultat trouvé.',
+        onPlantSaved: widget.onPlantSaved,
       );
     }
 
@@ -283,14 +333,114 @@ class _OnlineSearchPromptState extends State<_OnlineSearchPrompt> {
   }
 }
 
+class _SavedPlantList extends StatefulWidget {
+  const _SavedPlantList({
+    required this.plantList,
+    this.onPlantSaved,
+  });
+
+  final List<Plant> plantList;
+  final ValueChanged<Plant>? onPlantSaved;
+
+  @override
+  State<_SavedPlantList> createState() => _SavedPlantListState();
+}
+
+class _SavedPlantListState extends State<_SavedPlantList> {
+  final Set<String> _savedUrls = {};
+  final Set<String> _savingUrls = {};
+
+  Future<void> _savePlant(Plant plant) async {
+    final url = plant.sourceUrl;
+    if (url == null || url.isEmpty || _savingUrls.contains(url)) return;
+
+    setState(() {
+      _savingUrls.add(url);
+    });
+
+    late final bool wasInserted;
+    try {
+      wasInserted = await DatabaseHelper().savePlant(plant);
+    } on DatabaseException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _savingUrls.remove(url);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Impossible d’enregistrer la plante : $error')),
+      );
+      return;
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _savingUrls.remove(url);
+      _savedUrls.add(url);
+    });
+    if (wasInserted) {
+      widget.onPlantSaved?.call(plant);
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          wasInserted
+              ? '${plant.name} ajoutée au catalogue.'
+              : '${plant.name} est déjà dans le catalogue.',
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _PlantListView(
+      plantList: widget.plantList,
+      emptyMessage: 'Aucun résultat trouvé.',
+      trailingBuilder: (context, plant) {
+        final url = plant.sourceUrl;
+        final isSaved = url != null && _savedUrls.contains(url);
+        final isSaving = url != null && _savingUrls.contains(url);
+        final sizeAsText = plant.size == null ? null : '${plant.size} m';
+
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (sizeAsText != null) Text(sizeAsText),
+            IconButton(
+              tooltip: isSaved ? 'Déjà enregistrée' : 'Enregistrer la plante',
+              onPressed: url == null || url.isEmpty || isSaved || isSaving
+                  ? null
+                  : () => _savePlant(plant),
+              icon: isSaving
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(
+                      isSaved
+                          ? Icons.bookmark_added
+                          : Icons.bookmark_add_outlined,
+                    ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class _PlantListView extends StatelessWidget {
   const _PlantListView({
     required this.plantList,
     required this.emptyMessage,
+    this.trailingBuilder,
   });
 
   final List<Plant> plantList;
   final String emptyMessage;
+  final Widget Function(BuildContext, Plant)? trailingBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -309,7 +459,7 @@ class _PlantListView extends StatelessWidget {
           closedChild: ListTile(
             title: Text(plant.name),
             subtitle: Text(plant.scientificName ?? ''),
-            trailing: Text(sizeAsText),
+            trailing: trailingBuilder?.call(context, plant) ?? Text(sizeAsText),
           ),
         );
       },

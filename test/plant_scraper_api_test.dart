@@ -30,10 +30,12 @@ void main() {
         return http.Response(
           jsonEncode([
             {
+              'url': 'https://example.test/magnolia',
               'nom_complet': 'Magnolia étoilé',
               'nom_latin': 'Magnolia stellata',
               'hauteur': '3,5 m',
               'exposition': 'Soleil',
+              'humidite_sol': 'Frais',
             }
           ]),
           200,
@@ -48,7 +50,9 @@ void main() {
     expect(plants, hasLength(1));
     expect(plants.single.name, 'Magnolia étoilé');
     expect(plants.single.scientificName, 'Magnolia stellata');
+    expect(plants.single.sourceUrl, 'https://example.test/magnolia');
     expect(plants.single.size, 3.5);
+    expect(plants.single.watering, 'Frais');
   });
 
   test('search surfaces API error messages', () async {

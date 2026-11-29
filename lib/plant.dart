@@ -1,34 +1,56 @@
 class Plant {
-  const Plant( 
-      {required this.name,
-      this.scientificName,
-      this.type,
-      this.size,
-      this.exposure,
-      this.hardiness,
-      this.ph,
-      this.soil,
-      this.watering,
-      this.area, 
-      this.color, 
-      this.flowerBegin, 
-      this.flowerEnd, 
-      this.fruitEnd, 
-      this.fruitBegin, 
-      this.leavesEnd, 
-      this.leavesBegin, 
-      this.wish, 
-      this.comment, 
-      this.persistence, 
-      this.leavesDescription,});
+  const Plant({
+    required this.name,
+    this.scientificName,
+    this.sourceUrl,
+    this.type,
+    this.size,
+    this.heightDescription,
+    this.width,
+    this.growth,
+    this.exposure,
+    this.hardiness,
+    this.ph,
+    this.soil,
+    this.watering,
+    this.floweringPeriod,
+    this.inflorescenceType,
+    this.plantingPeriod,
+    this.pruning,
+    this.pruningDescription,
+    this.pruningPeriod,
+    this.area,
+    this.color,
+    this.flowerBegin,
+    this.flowerEnd,
+    this.fruitEnd,
+    this.fruitBegin,
+    this.leavesEnd,
+    this.leavesBegin,
+    this.wish,
+    this.comment,
+    this.persistence,
+    this.foliageColor,
+    this.leavesDescription,
+  });
   final String name;
   final String? scientificName;
+  final String? sourceUrl;
   final String? type;
   final double? size;
+  final String? heightDescription;
+  final String? width;
+  final String? growth;
   final String? exposure;
   final String? soil;
   final String? ph;
   final String? watering;
+  final String? floweringPeriod;
+  final String? inflorescenceType;
+  final String? plantingPeriod;
+  final String? pruning;
+  final String? pruningDescription;
+  final String? pruningPeriod;
   final String? hardiness;
   final String? area;
   final String? color;
@@ -41,5 +63,6 @@ class Plant {
   final String? wish;
   final String? comment;
   final String? persistence;
+  final String? foliageColor;
   final String? leavesDescription;
 }

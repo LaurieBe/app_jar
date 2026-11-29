@@ -45,7 +45,7 @@ class DatabaseHelper {
       }
     }
 
-    return await openDatabase(path, readOnly: true);
+    return await openDatabase(path);
   }
 
   /// Charger toutes les plantes depuis la base SQLite
@@ -59,13 +59,24 @@ class DatabaseHelper {
         plants.add(Plant(
           name: map['nom_complet'] ?? '',
           scientificName: map['nom_latin'],
+          sourceUrl: map['url'],
           size: _parseDouble(map['hauteur']),
+          heightDescription: map['hauteur'],
+          width: map['largeur'],
+          growth: map['croissance'],
           exposure: map['exposition'],
           soil: map['type_sol'],
-          ph: null, // À adapter selon tes colonnes
-          watering: map['arrosage'],
+          ph: map['ph_sol'],
+          watering: map['humidite_sol'],
           hardiness: map['rusticite'],
-          type: map['type_plante'],
+          floweringPeriod: map['periode_floraison'],
+          inflorescenceType: map['type_inflorescence'],
+          persistence: map['persistance_feuillage'],
+          foliageColor: map['couleur_feuillage'],
+          plantingPeriod: map['periode_plantation'],
+          pruning: map['taille'],
+          pruningDescription: map['desc_taille'],
+          pruningPeriod: map['periode_taille'],
           area: null, // À adapter
           color: map['couleur_fleur'],
           flowerBegin: null, // À adapter
@@ -74,8 +85,7 @@ class DatabaseHelper {
           fruitEnd: null, // À adapter
           leavesBegin: null, // À adapter
           leavesEnd: null, // À adapter
-          leavesDescription: map['feuillage'],
-          persistence: null, // À adapter
+          leavesDescription: map['feuillage'], // À adapter
           wish: null, // À adapter
           comment: map['description'],
         ));
@@ -88,12 +98,53 @@ class DatabaseHelper {
     }
   }
 
+  Future<bool> savePlant(Plant plant) async {
+    final url = plant.sourceUrl;
+    if (url == null || url.isEmpty) {
+      throw ArgumentError.value(url, 'plant.sourceUrl', 'Une URL est requise.');
+    }
+
+    final db = await database;
+    final id = await db.insert(
+      'plantes',
+      {
+        'url': url,
+        'nom_complet': plant.name,
+        'nom_latin': plant.scientificName,
+        'hauteur': plant.heightDescription ?? plant.size?.toString(),
+        'largeur': plant.width,
+        'croissance': plant.growth,
+        'couleur_fleur': plant.color,
+        'periode_floraison': plant.floweringPeriod,
+        'type_inflorescence': plant.inflorescenceType,
+        'persistance_feuillage': plant.persistence,
+        'couleur_feuillage': plant.foliageColor,
+        'periode_plantation': plant.plantingPeriod,
+        'rusticite': plant.hardiness,
+        'exposition': plant.exposure,
+        'ph_sol': plant.ph,
+        'type_sol': plant.soil,
+        'humidite_sol': plant.watering,
+        'taille': plant.pruning,
+        'desc_taille': plant.pruningDescription,
+        'periode_taille': plant.pruningPeriod,
+        'description': plant.comment,
+      },
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+    return id > 0;
+  }
+
   /// Helper pour parser les doubles depuis la base
   double? _parseDouble(dynamic value) {
     if (value == null) return null;
     if (value is double) return value;
     if (value is int) return value.toDouble();
-    if (value is String) return double.tryParse(value);
+    if (value is String) {
+      final match =
+          RegExp(r'\d+(?:[,.]\d+)?').firstMatch(value.replaceAll(',', '.'));
+      return match == null ? null : double.tryParse(match.group(0)!);
+    }
     return null;
   }
 }

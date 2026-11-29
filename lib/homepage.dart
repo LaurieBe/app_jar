@@ -5,10 +5,13 @@ import 'package:app_jar/model.dart';
 import 'package:app_jar/plantlistpage.dart';
 import 'package:app_jar/database_helper.dart';
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
+  static final Future<PackageInfo> _packageInfo = PackageInfo.fromPlatform();
+
   final filePicked = null;
   final fieldsDyn = null;
 
@@ -140,82 +143,137 @@ class HomePage extends StatelessWidget {
           ],
         ),
         body: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 8),
-                Text(
-                  'Bonjour !',
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Que souhaitez-vous explorer ?',
-                  style: Theme.of(context).textTheme.bodyLarge,
-                ),
-                const SizedBox(height: 24),
-                _CollectionSummary(count: model.plantList.length),
-                const SizedBox(height: 28),
-                Text(
-                  'Explorer',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _HomeActionCard(
-                        title: 'Plantes',
-                        subtitle: 'Parcourir votre collection',
-                        icon: Icons.local_florist_outlined,
-                        backgroundColor:
-                            Theme.of(context).colorScheme.primaryContainer,
-                        foregroundColor:
-                            Theme.of(context).colorScheme.onPrimaryContainer,
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) =>
-                                  PlantListPage(plantList: model.plantList),
+          child: Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 8),
+                      Text(
+                        'Bonjour !',
+                        style: Theme.of(context)
+                            .textTheme
+                            .headlineMedium
+                            ?.copyWith(
+                              fontWeight: FontWeight.w700,
                             ),
-                          );
-                        },
                       ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: _HomeActionCard(
-                        title: 'Zones',
-                        subtitle: 'Voir les plantes par espace',
-                        icon: Icons.map_outlined,
-                        backgroundColor:
-                            Theme.of(context).colorScheme.secondaryContainer,
-                        foregroundColor:
-                            Theme.of(context).colorScheme.onSecondaryContainer,
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => MyAreaPage(
-                                plantList: model.plantList,
-                                index: 1,
-                              ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Que souhaitez-vous explorer ?',
+                        style: Theme.of(context).textTheme.bodyLarge,
+                      ),
+                      const SizedBox(height: 24),
+                      _CollectionSummary(count: model.plantList.length),
+                      const SizedBox(height: 28),
+                      Text(
+                        'Explorer',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w600,
                             ),
-                          );
-                        },
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _HomeActionCard(
+                              title: 'Plantes',
+                              subtitle: 'Parcourir votre collection',
+                              icon: Icons.local_florist_outlined,
+                              backgroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .primaryContainer,
+                              foregroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .onPrimaryContainer,
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => PlantListPage(
+                                      plantList: model.plantList,
+                                      onPlantSaved: (plant) {
+                                        final alreadyLoaded =
+                                            model.plantList.any((existing) {
+                                          return existing.sourceUrl ==
+                                              plant.sourceUrl;
+                                        });
+                                        if (!alreadyLoaded) {
+                                          model.plantList.add(plant);
+                                          model.notify();
+                                        }
+                                      },
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: _HomeActionCard(
+                              title: 'Zones',
+                              subtitle: 'Voir les plantes par espace',
+                              icon: Icons.map_outlined,
+                              backgroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .secondaryContainer,
+                              foregroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .onSecondaryContainer,
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => MyAreaPage(
+                                      plantList: model.plantList,
+                                      index: 1,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 8),
+                child: FutureBuilder<PackageInfo>(
+                  future: _packageInfo,
+                  builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return Text(
+                        'Version indisponible',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                      );
+                    }
+                    if (!snapshot.hasData) {
+                      return const SizedBox(height: 14);
+                    }
+
+                    final packageInfo = snapshot.data!;
+                    return Text(
+                      'v${packageInfo.version}+${packageInfo.buildNumber}',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
         ),
       );
