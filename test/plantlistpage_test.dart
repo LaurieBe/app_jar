@@ -36,6 +36,216 @@ void main() {
     await tester.tap(find.byTooltip('Filtres'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Filtres'), findsOneWidget);
+    expect(find.text('Filtres et tri'), findsOneWidget);
   });
+
+  testWidgets('filters by exposure and foliage, then sorts by name',
+      (tester) async {
+    const plants = [
+      Plant(
+        name: 'Zinnia',
+        exposure: 'Soleil, Mi-ombre',
+        persistence: 'Persistant',
+      ),
+      Plant(
+        name: 'Rose',
+        exposure: 'Soleil',
+        persistence: 'Persistant',
+      ),
+      Plant(
+        name: 'Hosta',
+        exposure: 'Ombre',
+        persistence: 'Caduc',
+      ),
+      Plant(
+        name: 'Anemone',
+        exposure: 'Soleil',
+        persistence: 'Caduc',
+      ),
+    ];
+    await tester.pumpWidget(
+      const MaterialApp(home: PlantListPage(plantList: plants)),
+    );
+
+    await tester.tap(find.byTooltip('Filtres'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Soleil'));
+    await tester.tap(find.text('Persistant'));
+    await _selectDropdownItem(tester, 'plant-sort-order', 'Nom Z–A');
+    await tester.tap(find.text('Appliquer'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Zinnia'), findsOneWidget);
+    expect(find.text('Rose'), findsOneWidget);
+    expect(find.text('Hosta'), findsNothing);
+    expect(find.text('Anemone'), findsNothing);
+    expect(
+      tester.getCenter(find.text('Zinnia')).dy,
+      lessThan(tester.getCenter(find.text('Rose')).dy),
+    );
+  });
+
+  testWidgets('filters height in meters and sorts heights in both directions',
+      (tester) async {
+    const plants = [
+      Plant(name: 'Tiny', size: 40, heightDescription: '40 cm'),
+      Plant(name: 'Small', size: 90, heightDescription: '90 cm'),
+      Plant(name: 'Medium', size: 1.2, heightDescription: '1.20 m'),
+      Plant(name: 'Tall', size: 4, heightDescription: '4 m'),
+      Plant(name: 'Unknown'),
+    ];
+    await tester.pumpWidget(
+      const MaterialApp(home: PlantListPage(plantList: plants)),
+    );
+
+    await _openFilters(tester);
+    await _selectSegment(tester, '50 cm à moins de 1 m');
+    await _applyFilters(tester);
+    expect(_visiblePlantNames(tester), ['Small']);
+
+    const expectedPlantsByHeightBand = {
+      'Moins de 50 cm': ['Tiny'],
+      '1 à 3 m': ['Medium'],
+      'Plus de 3 m': ['Tall'],
+    };
+    for (final entry in expectedPlantsByHeightBand.entries) {
+      await _openFilters(tester);
+      await tester.tap(find.text('Réinitialiser'));
+      await _selectSegment(tester, entry.key);
+      await _applyFilters(tester);
+      expect(_visiblePlantNames(tester), entry.value);
+    }
+
+    await _openFilters(tester);
+    await tester.tap(find.text('Réinitialiser'));
+    await _selectDropdownItem(
+      tester,
+      'plant-sort-order',
+      'Hauteur croissante',
+    );
+    await _applyFilters(tester);
+    expect(_visiblePlantNames(tester),
+        ['Tiny', 'Small', 'Medium', 'Tall', 'Unknown']);
+
+    await _openFilters(tester);
+    await _selectDropdownItem(
+      tester,
+      'plant-sort-order',
+      'Hauteur décroissante',
+    );
+    await _applyFilters(tester);
+    expect(_visiblePlantNames(tester),
+        ['Tall', 'Medium', 'Small', 'Tiny', 'Unknown']);
+  });
+
+  testWidgets(
+      'filters flowering by month or season and sorts by earliest month',
+      (tester) async {
+    const plants = [
+      Plant(
+        name: 'January',
+        floweringPeriod: 'Janvier à Mars, Décembre',
+      ),
+      Plant(name: 'February', floweringPeriod: 'Février à Avril'),
+      Plant(
+        name: 'March',
+        floweringPeriod: 'Mars à Avril, Juin à Juillet',
+      ),
+      Plant(name: 'Autumn', floweringPeriod: 'Septembre à Novembre'),
+    ];
+    await tester.pumpWidget(
+      const MaterialApp(home: PlantListPage(plantList: plants)),
+    );
+
+    await _openFilters(tester);
+    await _selectSegment(tester, 'Mars');
+    await _selectDropdownItem(
+      tester,
+      'plant-sort-order',
+      'Floraison la plus précoce',
+    );
+    await _applyFilters(tester);
+    expect(_visiblePlantNames(tester), ['January', 'February', 'March']);
+
+    await _openFilters(tester);
+    await tester.tap(find.text('Réinitialiser'));
+    await _selectSegment(tester, 'Juin');
+    await _applyFilters(tester);
+    expect(_visiblePlantNames(tester), ['March']);
+
+    await _openFilters(tester);
+    await _selectSegment(tester, 'Hiver');
+    await _applyFilters(tester);
+    expect(_visiblePlantNames(tester), ['February', 'January', 'March']);
+  });
+
+  testWidgets('filters hardiness by the selected minimum temperature',
+      (tester) async {
+    const plants = [
+      Plant(name: 'Warm', hardiness: "Jusqu'à -12°C (zone USDA 8a)"),
+      Plant(name: 'Boundary', hardiness: "Jusqu'à -18°C (zone USDA 7a)"),
+      Plant(name: 'Colder', hardiness: "Jusqu'à -20.5°C (zone USDA 6b)"),
+      Plant(name: 'Hardy', hardiness: "Jusqu'à -29°C (zone USDA 5)"),
+      Plant(name: 'Unknown'),
+    ];
+    await tester.pumpWidget(
+      const MaterialApp(home: PlantListPage(plantList: plants)),
+    );
+
+    await _openFilters(tester);
+    await _selectDropdownItem(
+      tester,
+      'hardiness-threshold',
+      'Jusqu’à -18 °C ou plus froid',
+    );
+    await _applyFilters(tester);
+
+    expect(_visiblePlantNames(tester), ['Boundary', 'Colder', 'Hardy']);
+  });
+}
+
+Future<void> _openFilters(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Filtres'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _selectSegment(WidgetTester tester, String label) async {
+  final option = find.text(label);
+  await tester.ensureVisible(option);
+  await tester.pumpAndSettle();
+  await tester.tap(option);
+}
+
+Future<void> _selectDropdownItem(
+  WidgetTester tester,
+  String key,
+  String label,
+) async {
+  final dropdown = find.byKey(ValueKey(key));
+  final verticalScrollables = find.byWidgetPredicate(
+    (widget) =>
+        widget is Scrollable && widget.axisDirection == AxisDirection.down,
+  );
+  await tester.scrollUntilVisible(
+    dropdown,
+    300,
+    scrollable: verticalScrollables.last,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(dropdown);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _applyFilters(WidgetTester tester) async {
+  await tester.tap(find.text('Appliquer'));
+  await tester.pumpAndSettle();
+}
+
+List<String> _visiblePlantNames(WidgetTester tester) {
+  return tester
+      .widgetList<ListTile>(find.byType(ListTile))
+      .map((tile) => (tile.title! as Text).data!)
+      .toList();
 }
