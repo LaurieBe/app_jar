@@ -85,6 +85,35 @@ void main() {
     );
   });
 
+  testWidgets('opens common filters and keeps the month range collapsed',
+      (tester) async {
+    const plants = [
+      Plant(
+        name: 'Rose',
+        exposure: 'Soleil',
+        persistence: 'Persistant',
+        floweringPeriod: 'Juin à Août',
+      ),
+    ];
+    await tester.pumpWidget(
+      const MaterialApp(home: PlantListPage(plantList: plants)),
+    );
+
+    await _openFilters(tester);
+
+    expect(find.text('Soleil'), findsOneWidget);
+    expect(find.text('Persistant'), findsOneWidget);
+    expect(find.text('Moins de 50 cm'), findsNothing);
+    expect(find.text('Été'), findsOneWidget);
+    expect(find.byType(RangeSlider), findsNothing);
+
+    await _expandSection(tester, 'Hauteur');
+    expect(find.text('Moins de 50 cm'), findsOneWidget);
+
+    await _expandSection(tester, 'Filtrer par mois');
+    expect(find.byType(RangeSlider), findsOneWidget);
+  });
+
   testWidgets('filters height in meters and sorts heights in both directions',
       (tester) async {
     const plants = [
@@ -158,7 +187,7 @@ void main() {
     );
 
     await _openFilters(tester);
-    await _selectSegment(tester, 'Mars');
+    await _selectSegment(tester, 'Printemps');
     await _selectDropdownItem(
       tester,
       'plant-sort-order',
@@ -169,7 +198,7 @@ void main() {
 
     await _openFilters(tester);
     await tester.tap(find.text('Réinitialiser'));
-    await _selectSegment(tester, 'Juin');
+    await _selectMonthRange(tester, startMonth: 6, endMonth: 7);
     await _applyFilters(tester);
     expect(_visiblePlantNames(tester), ['March']);
 
@@ -211,9 +240,63 @@ Future<void> _openFilters(WidgetTester tester) async {
 
 Future<void> _selectSegment(WidgetTester tester, String label) async {
   final option = find.text(label);
+  if (option.evaluate().isEmpty) {
+    final sectionTitle = [
+      'Moins de 50 cm',
+      '50 cm à moins de 1 m',
+      '1 à 3 m',
+      'Plus de 3 m',
+    ].contains(label)
+        ? 'Hauteur'
+        : 'Floraison';
+    await _expandSection(tester, sectionTitle);
+  }
   await tester.ensureVisible(option);
   await tester.pumpAndSettle();
   await tester.tap(option);
+}
+
+Future<void> _selectMonthRange(
+  WidgetTester tester, {
+  required int startMonth,
+  required int endMonth,
+}) async {
+  await _expandSection(tester, 'Filtrer par mois');
+  final slider = find.byKey(const ValueKey('flowering-month-range'));
+  await tester.ensureVisible(slider);
+  await tester.pumpAndSettle();
+  var rect = tester.getRect(slider);
+  final trackWidth = rect.width - 24;
+  final centerY = rect.center.dy;
+  await tester.dragFrom(
+    Offset(rect.left + 12, centerY),
+    Offset(trackWidth * (startMonth - 1) / 11, 0),
+  );
+  await tester.pumpAndSettle();
+
+  rect = tester.getRect(slider);
+  await tester.dragFrom(
+    Offset(rect.right - 12, rect.center.dy),
+    Offset(-trackWidth * (12 - endMonth) / 11, 0),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _expandSection(WidgetTester tester, String title) async {
+  final sectionTitle = find.text(title);
+  final verticalScrollables = find.byWidgetPredicate(
+    (widget) =>
+        widget is Scrollable && widget.axisDirection == AxisDirection.down,
+  );
+  await tester.scrollUntilVisible(
+    sectionTitle,
+    300,
+    scrollable: verticalScrollables.last,
+  );
+  await tester.ensureVisible(sectionTitle);
+  await tester.pumpAndSettle();
+  await tester.tap(sectionTitle);
+  await tester.pumpAndSettle();
 }
 
 Future<void> _selectDropdownItem(
@@ -221,6 +304,10 @@ Future<void> _selectDropdownItem(
   String key,
   String label,
 ) async {
+  await _expandSection(
+    tester,
+    key == 'hardiness-threshold' ? 'Rusticité' : 'Trier par',
+  );
   final dropdown = find.byKey(ValueKey(key));
   final verticalScrollables = find.byWidgetPredicate(
     (widget) =>

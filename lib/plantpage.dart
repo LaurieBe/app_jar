@@ -3,6 +3,7 @@
 // ignore_for_file: unused_local_variable
 
 import 'package:app_jar/plant.dart';
+import 'package:app_jar/widgets/characteristic_card.dart';
 import 'package:flutter/material.dart';
 
 class MyPlantPage extends StatelessWidget {
@@ -100,78 +101,71 @@ class MyPlantCaracteristics extends StatelessWidget {
                       ? const SizedBox(
                           height: 0,
                         )
-                      : CaracteristicsTile(
-                          caracName: 'Type',
-                          caracValue: type,
-                          plantList: plantList,
-                          index: index,
-                          caracIcon: Icons.category,
+                      : CharacteristicCard(
+                          label: 'Type',
+                          value: type,
+                          minHeight: 80,
+                          icon: Icons.category,
                         ),
                   sizeAsText == ""
                       ? const SizedBox(
                           height: 0,
                         )
-                      : CaracteristicsTile(
-                          caracName: 'Taille',
-                          caracValue: sizeAsText,
-                          plantList: plantList,
-                          index: index,
-                          caracIcon: Icons.height,
+                      : CharacteristicCard(
+                          label: 'Taille',
+                          value: sizeAsText,
+                          minHeight: 80,
+                          icon: Icons.height,
                         ),
                   area == ""
                       ? const SizedBox(
                           height: 0,
                         )
-                      : CaracteristicsTile(
-                          caracName: 'Zone',
-                          caracValue: area,
-                          plantList: plantList,
-                          index: index,
-                          caracIcon: Icons.place,
+                      : CharacteristicCard(
+                          label: 'Zone',
+                          value: area,
+                          minHeight: 80,
+                          icon: Icons.place,
                         ),
                   color == ""
                       ? const SizedBox(
                           height: 0,
                         )
-                      : CaracteristicsTile(
-                          caracName: 'Couleur',
-                          caracValue: color,
-                          plantList: plantList,
-                          index: index,
-                          caracIcon: Icons.category,
+                      : CharacteristicCard(
+                          label: 'Couleur',
+                          value: color,
+                          minHeight: 80,
+                          icon: Icons.category,
                         ),
                   leavesDescription == ""
                       ? const SizedBox(
                           height: 0,
                         )
-                      : CaracteristicsTile(
-                          caracName: 'Feuillage',
-                          caracValue: leavesDescription,
-                          plantList: plantList,
-                          index: index,
-                          caracIcon: Icons.category,
+                      : CharacteristicCard(
+                          label: 'Feuillage',
+                          value: leavesDescription,
+                          minHeight: 80,
+                          icon: Icons.category,
                         ),
                   persistence == ""
                       ? const SizedBox(
                           height: 0,
                         )
-                      : CaracteristicsTile(
-                          caracName: 'Persistance',
-                          caracValue: persistence,
-                          plantList: plantList,
-                          index: index,
-                          caracIcon: Icons.category,
+                      : CharacteristicCard(
+                          label: 'Persistance',
+                          value: persistence,
+                          minHeight: 80,
+                          icon: Icons.category,
                         ),
                   wish == ""
                       ? const SizedBox(
                           height: 0,
                         )
-                      : CaracteristicsTile(
-                          caracName: 'Wishlist',
-                          caracValue: wish,
-                          plantList: plantList,
-                          index: index,
-                          caracIcon: Icons.height,
+                      : CharacteristicCard(
+                          label: 'Wishlist',
+                          value: wish,
+                          minHeight: 80,
+                          icon: Icons.height,
                         ),
                 ],
               ),
@@ -186,54 +180,49 @@ class MyPlantCaracteristics extends StatelessWidget {
                       ? const SizedBox(
                           height: 0,
                         )
-                      : CaracteristicsTile(
-                          caracName: 'Rusticité',
-                          caracValue: hardiness,
-                          plantList: plantList,
-                          index: index,
-                          caracIcon: Icons.thermostat,
+                      : CharacteristicCard(
+                          label: 'Rusticité',
+                          value: hardiness,
+                          minHeight: 80,
+                          icon: Icons.thermostat,
                         ),
                   exposure == ""
                       ? const SizedBox(
                           height: 0,
                         )
-                      : CaracteristicsTile(
-                          caracName: 'Exposition',
-                          caracValue: exposure,
-                          plantList: plantList,
-                          index: index,
-                          caracIcon: Icons.wb_sunny,
+                      : CharacteristicCard(
+                          label: 'Exposition',
+                          value: exposure,
+                          minHeight: 80,
+                          icon: Icons.wb_sunny,
                         ),
                   soil == ""
                       ? const SizedBox(
                           height: 0,
                         )
-                      : CaracteristicsTile(
-                          caracName: 'Sol',
-                          caracValue: soil,
-                          plantList: plantList,
-                          index: index,
-                          caracIcon: Icons.public),
+                      : CharacteristicCard(
+                          label: 'Sol',
+                          value: soil,
+                          minHeight: 80,
+                          icon: Icons.public),
                   watering == ""
                       ? const SizedBox(
                           height: 0,
                         )
-                      : CaracteristicsTile(
-                          caracName: 'Besoins en eau',
-                          caracValue: watering,
-                          plantList: plantList,
-                          index: index,
-                          caracIcon: Icons.water_drop),
+                      : CharacteristicCard(
+                          label: 'Besoins en eau',
+                          value: watering,
+                          minHeight: 80,
+                          icon: Icons.water_drop),
                   ph == ""
                       ? const SizedBox(
                           height: 0,
                         )
-                      : CaracteristicsTile(
-                          caracName: 'pH',
-                          caracValue: ph,
-                          plantList: plantList,
-                          index: index,
-                          caracIcon: Icons.moving),
+                      : CharacteristicCard(
+                          label: 'pH',
+                          value: ph,
+                          minHeight: 80,
+                          icon: Icons.moving),
                 ],
               ),
               comment == ""
@@ -251,52 +240,3 @@ class MyPlantCaracteristics extends StatelessWidget {
   }
 }
 
-class CaracteristicsTile extends StatelessWidget {
-  const CaracteristicsTile(
-      {required this.caracIcon,
-      required this.caracValue,
-      required this.caracName,
-      required this.plantList,
-      required this.index,
-      super.key});
-  final List<Plant> plantList;
-  final int index;
-  final String caracName;
-  final String caracValue;
-  final IconData caracIcon;
-
-  @override
-  Widget build(BuildContext context) {
-    TextStyle? adaptedSize;
-    if (MediaQuery.of(context).size.width > 600) {
-      adaptedSize = Theme.of(context).textTheme.titleLarge;
-    } else {
-      adaptedSize = Theme.of(context).textTheme.titleSmall;
-    }
-
-    return Card(
-        child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 80),
-            child: Row(
-              children: [
-                Expanded(child: Icon(caracIcon)),
-                Expanded(
-                  flex: 3,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        caracName,
-                        style: DefaultTextStyle.of(context)
-                            .style
-                            .apply(fontSizeFactor: 0.7),
-                      ),
-                      Text(caracValue, style: adaptedSize)
-                    ],
-                  ),
-                ),
-              ],
-            )));
-  }
-}
