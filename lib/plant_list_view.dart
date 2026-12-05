@@ -65,7 +65,7 @@ class PlantListSliver extends StatelessWidget {
             index: plantIndex,
             closedChild: ListTile(
               title: Text(plant.name),
-              subtitle: Text(plant.scientificName ?? ''),
+              //subtitle: Text(plant.scientificName ?? ''),
               trailing:
                   trailingBuilder?.call(context, plant) ?? Text(sizeAsText),
             ),

@@ -48,6 +48,7 @@ class AppTheme {
 
   static final ThemeData light = ThemeData(
     useMaterial3: true,
+    dividerColor: const Color(0xFFC4C4DD),
     textTheme: _lightTextTheme,
     colorScheme: const ColorScheme(
       brightness: Brightness.light,

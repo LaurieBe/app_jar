@@ -1,15 +1,15 @@
 import 'package:app_jar/plant.dart';
 import 'package:app_jar/plantlistpage.dart';
+import 'package:app_jar/widgets/app_filter_chip.dart';
+import 'package:app_jar/widgets/split_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('plant list app bar floats and stays pinned while scrolling',
-      (tester) async {
-    final plants = List.generate(
-      30,
-      (index) => Plant(name: 'Plant $index'),
-    );
+  testWidgets('plant list app bar floats and stays pinned while scrolling', (
+    tester,
+  ) async {
+    final plants = List.generate(30, (index) => Plant(name: 'Plant $index'));
     await tester.pumpWidget(
       MaterialApp(home: PlantListPage(plantList: plants)),
     );
@@ -42,10 +42,15 @@ void main() {
     expect(find.byType(SearchBar), findsOneWidget);
     expect(find.byTooltip('Filtres'), findsOneWidget);
     expect(find.byTooltip('Trier les plantes'), findsOneWidget);
+    final sortButton = tester.widget<SplitButton<Object?>>(
+      find.byWidgetPredicate((widget) => widget is SplitButton<Object?>),
+    );
+    expect(sortButton.size, SplitButtonSize.small);
   });
 
-  testWidgets('search opens full-screen and filter opens bottom sheet',
-      (tester) async {
+  testWidgets('search opens full-screen and filter opens bottom sheet', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: PlantListPage(
@@ -55,8 +60,6 @@ void main() {
     );
 
     expect(find.text('Mes plantes'), findsOneWidget);
-    expect(find.text('VOTRE JUNGLE'), findsOneWidget);
-    expect(find.byIcon(Icons.arrow_back), findsOneWidget);
     final searchField = find.descendant(
       of: find.byType(SearchBar),
       matching: find.byType(TextField),
@@ -84,14 +87,33 @@ void main() {
     expect(find.text('Filtres'), findsOneWidget);
   });
 
-  testWidgets('quick exposure chips filter and reset the collection',
-      (tester) async {
+  testWidgets('quick exposure chips filter and reset the collection', (
+    tester,
+  ) async {
     const plants = [
       Plant(name: 'Rose', exposure: 'Soleil'),
       Plant(name: 'Hosta', exposure: 'Ombre'),
     ];
     await tester.pumpWidget(
       const MaterialApp(home: PlantListPage(plantList: plants)),
+    );
+
+    final filterChip = tester.widget<FilterChip>(find.byType(FilterChip).first);
+    expect(filterChip.backgroundColor, Colors.transparent);
+    expect(
+      filterChip.padding,
+      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    );
+    expect(filterChip.shape, isA<RoundedRectangleBorder>());
+    expect(
+      find.descendant(
+        of: find.byType(AppFilterChip).first,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Padding && widget.padding == const EdgeInsets.all(2),
+        ),
+      ),
+      findsOneWidget,
     );
 
     await tester.tap(find.text('Soleil'));
@@ -103,29 +125,18 @@ void main() {
     expect(_visiblePlantNames(tester), ['Hosta', 'Rose']);
   });
 
-  testWidgets('filters by exposure and foliage, then sorts by name',
-      (tester) async {
+  testWidgets('filters by exposure and foliage, then sorts by name', (
+    tester,
+  ) async {
     const plants = [
       Plant(
         name: 'Zinnia',
         exposure: 'Soleil, Mi-ombre',
         persistence: 'Persistant',
       ),
-      Plant(
-        name: 'Rose',
-        exposure: 'Soleil',
-        persistence: 'Persistant',
-      ),
-      Plant(
-        name: 'Hosta',
-        exposure: 'Ombre',
-        persistence: 'Caduc',
-      ),
-      Plant(
-        name: 'Anemone',
-        exposure: 'Soleil',
-        persistence: 'Caduc',
-      ),
+      Plant(name: 'Rose', exposure: 'Soleil', persistence: 'Persistant'),
+      Plant(name: 'Hosta', exposure: 'Ombre', persistence: 'Caduc'),
+      Plant(name: 'Anemone', exposure: 'Soleil', persistence: 'Caduc'),
     ];
     await tester.pumpWidget(
       const MaterialApp(home: PlantListPage(plantList: plants)),
@@ -133,7 +144,9 @@ void main() {
 
     await tester.tap(find.byTooltip('Filtres'));
     await tester.pumpAndSettle();
+    await _expandSection(tester, 'Exposition');
     await tester.tap(find.byKey(const ValueKey('exposure-Soleil')));
+    await _expandSection(tester, 'Feuillage');
     await tester.tap(find.byKey(const ValueKey('foliage-Persistant')));
     await tester.tap(find.text('Appliquer'));
     await tester.pumpAndSettle();
@@ -147,10 +160,18 @@ void main() {
       tester.getCenter(find.text('Zinnia')).dy,
       lessThan(tester.getCenter(find.text('Rose')).dy),
     );
+
+    await tester.tap(find.byTooltip('Inverser le sens du tri'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getCenter(find.text('Rose')).dy,
+      lessThan(tester.getCenter(find.text('Zinnia')).dy),
+    );
   });
 
-  testWidgets('opens common filters and keeps the month range collapsed',
-      (tester) async {
+  testWidgets('opens common filters and keeps the month range collapsed', (
+    tester,
+  ) async {
     const plants = [
       Plant(
         name: 'Rose',
@@ -165,21 +186,52 @@ void main() {
 
     await _openFilters(tester);
 
+    expect(find.byKey(const ValueKey('exposure-Soleil')), findsNothing);
+    expect(find.byKey(const ValueKey('foliage-Persistant')), findsNothing);
+    expect(find.text('Été'), findsNothing);
+    await _expandSection(tester, 'Exposition');
     expect(find.byKey(const ValueKey('exposure-Soleil')), findsOneWidget);
+    await _expandSection(tester, 'Feuillage');
     expect(find.byKey(const ValueKey('foliage-Persistant')), findsOneWidget);
-    expect(find.text('Moins de 50 cm'), findsNothing);
+    expect(find.text('< 50 cm'), findsNothing);
+    await _expandSection(tester, 'Floraison');
+    final verticalScrollables = find.byWidgetPredicate(
+      (widget) =>
+          widget is Scrollable && widget.axisDirection == AxisDirection.down,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Été'),
+      300,
+      scrollable: verticalScrollables.last,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Été'), findsOneWidget);
     expect(find.byType(RangeSlider), findsNothing);
+    expect(find.byType(Divider), findsWidgets);
+    for (final tile in tester.widgetList<ExpansionTile>(
+      find.byType(ExpansionTile),
+    )) {
+      expect(tile.shape, const Border());
+      expect(tile.collapsedShape, const Border());
+    }
 
     await _expandSection(tester, 'Hauteur');
-    expect(find.text('Moins de 50 cm'), findsOneWidget);
+    expect(find.text('< 50 cm'), findsOneWidget);
 
     await _expandSection(tester, 'Filtrer par mois');
     expect(find.byType(RangeSlider), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.byKey(const ValueKey('flowering-month-section')),
+        matching: find.byKey(const ValueKey('flowering-section')),
+      ),
+      findsNothing,
+    );
   });
 
-  testWidgets('filters height in meters and sorts heights in both directions',
-      (tester) async {
+  testWidgets('filters height in meters and sorts heights in both directions', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(800, 1000));
     addTearDown(() async {
       await tester.binding.setSurfaceSize(null);
@@ -197,14 +249,14 @@ void main() {
     );
 
     await _openFilters(tester);
-    await _selectSegment(tester, '50 cm à moins de 1 m');
+    await _selectSegment(tester, '50 cm à 1 m');
     await _applyFilters(tester);
     expect(_visiblePlantNames(tester), ['Small']);
 
     const expectedPlantsByHeightBand = {
-      'Moins de 50 cm': ['Tiny'],
+      '< 50 cm': ['Tiny'],
       '1 à 3 m': ['Medium'],
-      'Plus de 3 m': ['Tall'],
+      '> 3 m': ['Tall'],
     };
     for (final entry in expectedPlantsByHeightBand.entries) {
       await _openFilters(tester);
@@ -218,53 +270,62 @@ void main() {
     await tester.tap(find.text('Réinitialiser'));
     await _applyFilters(tester);
     await _selectSortOrder(tester, 'Hauteur croissante');
-    expect(_visiblePlantNames(tester),
-        ['Tiny', 'Small', 'Medium', 'Tall', 'Unknown']);
+    expect(_visiblePlantNames(tester), [
+      'Tiny',
+      'Small',
+      'Medium',
+      'Tall',
+      'Unknown',
+    ]);
 
     await _selectSortOrder(tester, 'Hauteur décroissante');
-    expect(_visiblePlantNames(tester),
-        ['Tall', 'Medium', 'Small', 'Tiny', 'Unknown']);
+    expect(_visiblePlantNames(tester), [
+      'Tall',
+      'Medium',
+      'Small',
+      'Tiny',
+      'Unknown',
+    ]);
   });
 
   testWidgets(
-      'filters flowering by month or season and sorts by earliest month',
-      (tester) async {
-    const plants = [
-      Plant(
-        name: 'January',
-        floweringPeriod: 'Janvier à Mars, Décembre',
-      ),
-      Plant(name: 'February', floweringPeriod: 'Février à Avril'),
-      Plant(
-        name: 'March',
-        floweringPeriod: 'Mars à Avril, Juin à Juillet',
-      ),
-      Plant(name: 'Autumn', floweringPeriod: 'Septembre à Novembre'),
-    ];
-    await tester.pumpWidget(
-      const MaterialApp(home: PlantListPage(plantList: plants)),
-    );
+    'filters flowering by month or season and sorts flowering periods',
+    (tester) async {
+      const plants = [
+        Plant(name: 'January', floweringPeriod: 'Janvier à Mars, Décembre'),
+        Plant(name: 'February', floweringPeriod: 'Février à Avril'),
+        Plant(name: 'March', floweringPeriod: 'Mars à Avril, Juin à Juillet'),
+        Plant(name: 'Autumn', floweringPeriod: 'Septembre à Novembre'),
+      ];
+      await tester.pumpWidget(
+        const MaterialApp(home: PlantListPage(plantList: plants)),
+      );
 
-    await _openFilters(tester);
-    await _selectSegment(tester, 'Printemps');
-    await _applyFilters(tester);
-    await _selectSortOrder(tester, 'Floraison la plus précoce');
-    expect(_visiblePlantNames(tester), ['January', 'February', 'March']);
+      await _openFilters(tester);
+      await _selectSegment(tester, 'Printemps');
+      await _applyFilters(tester);
+      await _selectSortOrder(tester, 'Floraison la plus précoce');
+      expect(_visiblePlantNames(tester), ['January', 'February', 'March']);
 
-    await _openFilters(tester);
-    await tester.tap(find.text('Réinitialiser'));
-    await _selectMonthRange(tester, startMonth: 6, endMonth: 7);
-    await _applyFilters(tester);
-    expect(_visiblePlantNames(tester), ['March']);
+      await _selectSortOrder(tester, 'Floraison la plus tardive');
+      expect(_visiblePlantNames(tester), ['January', 'March', 'February']);
 
-    await _openFilters(tester);
-    await _selectSegment(tester, 'Hiver');
-    await _applyFilters(tester);
-    expect(_visiblePlantNames(tester), ['January', 'February', 'March']);
-  });
+      await _openFilters(tester);
+      await tester.tap(find.text('Réinitialiser'));
+      await _selectMonthRange(tester, startMonth: 6, endMonth: 7);
+      await _applyFilters(tester);
+      expect(_visiblePlantNames(tester), ['March']);
 
-  testWidgets('filters hardiness by the selected minimum temperature',
-      (tester) async {
+      await _openFilters(tester);
+      await _selectSegment(tester, 'Hiver');
+      await _applyFilters(tester);
+      expect(_visiblePlantNames(tester), ['January', 'March', 'February']);
+    },
+  );
+
+  testWidgets('filters hardiness by the selected minimum temperature', (
+    tester,
+  ) async {
     const plants = [
       Plant(name: 'Warm', hardiness: "Jusqu'à -12°C (zone USDA 8a)"),
       Plant(name: 'Boundary', hardiness: "Jusqu'à -18°C (zone USDA 7a)"),
@@ -277,11 +338,7 @@ void main() {
     );
 
     await _openFilters(tester);
-    await _selectDropdownItem(
-      tester,
-      'hardiness-threshold',
-      'Jusqu’à -18 °C ou plus froid',
-    );
+    await _selectHardinessChip(tester, '-18°');
     await _applyFilters(tester);
 
     expect(_visiblePlantNames(tester), ['Boundary', 'Colder', 'Hardy']);
@@ -296,12 +353,8 @@ Future<void> _openFilters(WidgetTester tester) async {
 Future<void> _selectSegment(WidgetTester tester, String label) async {
   final option = find.text(label);
   if (option.evaluate().isEmpty) {
-    final sectionTitle = [
-      'Moins de 50 cm',
-      '50 cm à moins de 1 m',
-      '1 à 3 m',
-      'Plus de 3 m',
-    ].contains(label)
+    final sectionTitle =
+        ['< 50 cm', '50 cm à 1 m', '1 à 3 m', '> 3 m'].contains(label)
         ? 'Hauteur'
         : 'Floraison';
     await _expandSection(tester, sectionTitle);
@@ -354,26 +407,12 @@ Future<void> _expandSection(WidgetTester tester, String title) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _selectDropdownItem(
-  WidgetTester tester,
-  String key,
-  String label,
-) async {
+Future<void> _selectHardinessChip(WidgetTester tester, String label) async {
   await _expandSection(tester, 'Rusticité');
-  final dropdown = find.byKey(ValueKey(key));
-  final verticalScrollables = find.byWidgetPredicate(
-    (widget) =>
-        widget is Scrollable && widget.axisDirection == AxisDirection.down,
-  );
-  await tester.scrollUntilVisible(
-    dropdown,
-    300,
-    scrollable: verticalScrollables.last,
-  );
+  final chip = find.text(label);
+  await tester.ensureVisible(chip);
   await tester.pumpAndSettle();
-  await tester.tap(dropdown);
-  await tester.pumpAndSettle();
-  await tester.tap(find.text(label));
+  await tester.tap(chip);
   await tester.pumpAndSettle();
 }
 
