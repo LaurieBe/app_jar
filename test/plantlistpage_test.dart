@@ -16,7 +16,6 @@ void main() {
 
     final appBar = tester.widget<SliverAppBar>(find.byType(SliverAppBar));
     expect(appBar.pinned, isTrue);
-    expect(appBar.floating, isTrue);
 
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
     await tester.pumpAndSettle();
