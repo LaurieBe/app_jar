@@ -7,6 +7,7 @@ import 'package:app_jar/plantlistpage.dart';
 import 'package:app_jar/widgets/collection_summary_card.dart';
 import 'package:app_jar/widgets/home_action_card.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
@@ -72,43 +73,60 @@ class _HomePageState extends State<HomePage> {
           MyAreaPage(plantList: model.plantList),
         ];
 
-        return PopScope<Object?>(
-          canPop: _selectedIndex == 0,
-          onPopInvokedWithResult: (didPop, result) {
-            if (!didPop && _selectedIndex != 0) {
-              setState(() {
-                _selectedIndex = 0;
-              });
-            }
-          },
-          child: Scaffold(
-            body: IndexedStack(index: _selectedIndex, children: pages),
-            bottomNavigationBar: NavigationBar(
-              selectedIndex: _selectedIndex,
-              onDestinationSelected: (index) {
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle(
+            statusBarColor: colors.surface,
+            statusBarIconBrightness: Brightness.dark,
+            systemNavigationBarColor: colors.surfaceContainerLowest,
+            systemNavigationBarIconBrightness: Brightness.dark,
+            systemNavigationBarContrastEnforced: false,
+          ),
+          child: PopScope<Object?>(
+            canPop: _selectedIndex == 0,
+            onPopInvokedWithResult: (didPop, result) {
+              if (!didPop && _selectedIndex != 0) {
                 setState(() {
-                  _selectedIndex = index;
+                  _selectedIndex = 0;
                 });
-              },
-              backgroundColor: colors.surfaceContainerLowest,
-              indicatorColor: colors.primaryContainer,
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.home_outlined),
-                  selectedIcon: Icon(Icons.home),
-                  label: 'Accueil',
+              }
+            },
+            child: Scaffold(
+              body: SizedBox.expand(
+                child: IndexedStack(index: _selectedIndex, children: pages),
+              ),
+              bottomNavigationBar: ColoredBox(
+                color: colors.surfaceContainerLowest,
+                child: SafeArea(
+                  top: false,
+                  child: NavigationBar(
+                    selectedIndex: _selectedIndex,
+                    onDestinationSelected: (index) {
+                      setState(() {
+                        _selectedIndex = index;
+                      });
+                    },
+                    backgroundColor: colors.surfaceContainerLowest,
+                    indicatorColor: colors.primaryContainer,
+                    destinations: const [
+                      NavigationDestination(
+                        icon: Icon(Icons.home_outlined),
+                        selectedIcon: Icon(Icons.home),
+                        label: 'Accueil',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.eco_outlined),
+                        selectedIcon: Icon(Icons.eco),
+                        label: 'Plantes',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.grid_view_outlined),
+                        selectedIcon: Icon(Icons.grid_view_rounded),
+                        label: 'Zones',
+                      ),
+                    ],
+                  ),
                 ),
-                NavigationDestination(
-                  icon: Icon(Icons.eco_outlined),
-                  selectedIcon: Icon(Icons.eco),
-                  label: 'Plantes',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.grid_view_outlined),
-                  selectedIcon: Icon(Icons.grid_view_rounded),
-                  label: 'Zones',
-                ),
-              ],
+              ),
             ),
           ),
         );

@@ -68,6 +68,12 @@ void main() {
     await tester.pumpAndSettle();
 
     final navigationBar = find.byType(NavigationBar);
+    expect(tester.getSize(find.byType(IndexedStack)).height, greaterThan(500));
+    expect(
+      find.ancestor(of: navigationBar, matching: find.byType(SafeArea)),
+      findsWidgets,
+    );
+
     final plantsDestination = find.descendant(
       of: navigationBar,
       matching: find.text('Plantes'),
@@ -78,6 +84,13 @@ void main() {
     expect(tester.widget<NavigationBar>(navigationBar).selectedIndex, 1);
     expect(find.byTooltip('Filtres'), findsOneWidget);
     expect(find.byTooltip('Back'), findsNothing);
+    final plantPageScaffold = find
+        .ancestor(
+          of: find.byTooltip('Filtres'),
+          matching: find.byType(Scaffold),
+        )
+        .first;
+    expect(tester.getSize(plantPageScaffold).height, greaterThan(500));
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
