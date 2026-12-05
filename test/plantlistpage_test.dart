@@ -4,6 +4,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('plant list app bar floats and stays pinned while scrolling',
+      (tester) async {
+    final plants = List.generate(
+      30,
+      (index) => Plant(name: 'Plant $index'),
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: PlantListPage(plantList: plants)),
+    );
+
+    final appBar = tester.widget<SliverAppBar>(find.byType(SliverAppBar));
+    expect(appBar.pinned, isTrue);
+    expect(appBar.floating, isTrue);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Plantes'), findsOneWidget);
+  });
+
   testWidgets('search opens full-screen and filter opens bottom sheet',
       (tester) async {
     await tester.pumpWidget(

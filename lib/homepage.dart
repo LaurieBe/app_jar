@@ -68,7 +68,7 @@ class _HomePageState extends State<HomePage> {
           PlantListPage(
             plantList: model.plantList,
             onPlantSaved: model.addPlant,
-            showBackButton: false,
+            showBackButton: true,
           ),
           MyAreaPage(plantList: model.plantList),
         ];
@@ -172,7 +172,6 @@ class _HomeContent extends StatelessWidget {
                         "Lil'garden",
                         style: textTheme.labelLarge?.copyWith(
                           color: colors.primary,
-                          letterSpacing: 1.1,
                         ),
                       ),
                       const SizedBox(height: 8),

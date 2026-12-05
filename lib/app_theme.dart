@@ -3,8 +3,52 @@ import 'package:flutter/material.dart';
 class AppTheme {
   const AppTheme._();
 
+  static const TextTheme _lightTextTheme = TextTheme(
+    headlineLarge: TextStyle(
+      fontSize: 32,
+      fontWeight: FontWeight.w400,
+      height: 1.25,
+    ),
+    titleLarge: TextStyle(
+      fontSize: 22,
+      fontWeight: FontWeight.w400,
+      height: 1.27,
+    ),
+    titleMedium: TextStyle(
+      fontSize: 16,
+      fontWeight: FontWeight.w500,
+      letterSpacing: 0.15,
+      height: 1.5,
+    ),
+    bodyLarge: TextStyle(
+      fontSize: 16,
+      fontWeight: FontWeight.w400,
+      letterSpacing: 0.5,
+      height: 1.5,
+    ),
+    bodySmall: TextStyle(
+      fontSize: 12,
+      fontWeight: FontWeight.w400,
+      letterSpacing: 0.4,
+      height: 1.33,
+    ),
+    labelLarge: TextStyle(
+      fontSize: 14,
+      fontWeight: FontWeight.w500,
+      letterSpacing: 1.1,
+      height: 1.43,
+    ),
+    labelSmall: TextStyle(
+      fontSize: 11,
+      fontWeight: FontWeight.w500,
+      letterSpacing: 0.5,
+      height: 1.45,
+    ),
+  );
+
   static final ThemeData light = ThemeData(
     useMaterial3: true,
+    textTheme: _lightTextTheme,
     colorScheme: const ColorScheme(
       brightness: Brightness.light,
       primary: Color(0xFF002DE7),
@@ -14,11 +58,11 @@ class AppTheme {
       primaryFixed: Color(0xFFE0E0FF),
       primaryFixedDim: Color(0xFFBDC2FF),
       onPrimaryFixed: Color(0xFF0F154B),
-      onPrimaryFixedVariant: Color(0xFF3C4279),
-      secondary: Color(0xFF5C5D72),
+      onPrimaryFixedVariant: Color.fromARGB(255, 18, 221, 211),
+      secondary: Color.fromARGB(255, 235, 29, 190),
       onSecondary: Color(0xFFFFFFFF),
       secondaryContainer: Color(0xFFE1E0F9),
-      onSecondaryContainer: Color(0xFF444559),
+      onSecondaryContainer:Color(0xFF0F154B),
       secondaryFixed: Color(0xFFE1E0F9),
       secondaryFixedDim: Color(0xFFC4C4DD),
       onSecondaryFixed: Color(0xFF181A2C),
@@ -36,7 +80,7 @@ class AppTheme {
       onError: Color(0xFFFFFFFF),
       onErrorContainer: Color(0xFF93000A),
       surface: Color(0xFFFBF8FF),
-      onSurface: Color(0xFF1B1B21),
+      onSurface: Color(0xFF0F154B),
       surfaceDim: Color(0xFFDBD9E0),
       surfaceBright: Color(0xFFFBF8FF),
       surfaceContainerLowest: Color(0xFFFFFFFF),
@@ -44,13 +88,13 @@ class AppTheme {
       surfaceContainer: Color(0xFFEFEDF4),
       surfaceContainerHigh: Color(0xFFEAE7EF),
       surfaceContainerHighest: Color(0xFFE4E1E9),
-      onSurfaceVariant: Color(0xFF46464F),
+      onSurfaceVariant:  Color(0xFF002DE7),
       outline: Color(0xFF777680),
       outlineVariant: Color(0xFFC7C5D0),
       onInverseSurface: Color(0xFFF2EFF7),
-      inverseSurface: Color(0xFF303036),
+      inverseSurface: Color(0xFF002DE7),
       inversePrimary: Color(0xFFBDC2FF),
-      shadow: Color(0xFF000000),
+      shadow:  Color(0xFF0F154B),
       scrim: Color(0xFF000000),
       surfaceTint: Color(0xFF002DE7),
     ),

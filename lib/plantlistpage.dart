@@ -57,40 +57,51 @@ class _PlantListPageState extends State<PlantListPage> {
   Widget build(BuildContext context) {
     final visiblePlants = _filteredPlantList;
     return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: widget.showBackButton,
-        leading: widget.showBackButton ? const BackButton() : null,
-        title: const Text('Plantes'),
-        actions: [
-          IconButton(
-            tooltip: 'Rechercher',
-            icon: const Icon(Icons.search),
-            onPressed: () {
-              showSearch<void>(
-                context: context,
-                delegate: _PlantSearchDelegate(
-                  plantList: _plantList,
-                  onPlantSaved: _handlePlantSaved,
-                ),
-              );
-            },
+      body: CustomScrollView(
+        slivers: [
+          SliverAppBar(
+            expandedHeight: 120,
+            pinned: true,
+            leading: widget.showBackButton ? const BackButton() : null,
+            flexibleSpace: const FlexibleSpaceBar(
+              title: Text('Plantes'),
+              titlePadding: null,
+            ),
+            actions: [
+              IconButton(
+                tooltip: 'Rechercher',
+                icon: const Icon(Icons.search),
+                onPressed: () {
+                  showSearch<void>(
+                    context: context,
+                    delegate: _PlantSearchDelegate(
+                      plantList: _plantList,
+                      onPlantSaved: _handlePlantSaved,
+                    ),
+                  );
+                },
+              ),
+              IconButton(
+                tooltip: 'Filtres',
+                icon: const Icon(Icons.filter_list),
+                onPressed: _showFilterSheet,
+              ),
+            ],
           ),
-          IconButton(
-            tooltip: 'Filtres',
-            icon: const Icon(Icons.filter_list),
-            onPressed: _showFilterSheet,
+          _PlantListSliver(
+            plantList: visiblePlants,
+            emptyMessage: _plantList.isEmpty
+                ? 'Aucune plante dans la collection.'
+                : 'Aucune plante ne correspond aux filtres.',
           ),
         ],
-      ),
-      body: _PlantListView(
-        plantList: visiblePlants,
-        emptyMessage: _plantList.isEmpty
-            ? 'Aucune plante dans la collection.'
-            : 'Aucune plante ne correspond aux filtres.',
       ),
     );
   }
 
+
+  // COMPOSANTS DE FILTRAGE //
+  
   List<Plant> get _filteredPlantList {
     final filteredPlants = _plantList.where((plant) {
       return _matchesSelectedExposure(plant.exposure) &&
@@ -658,26 +669,63 @@ class _PlantListView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return CustomScrollView(
+      slivers: [
+        _PlantListSliver(
+          plantList: plantList,
+          emptyMessage: emptyMessage,
+          trailingBuilder: trailingBuilder,
+        ),
+      ],
+    );
+  }
+}
+
+class _PlantListSliver extends StatelessWidget {
+  const _PlantListSliver({
+    required this.plantList,
+    required this.emptyMessage,
+    this.trailingBuilder,
+  });
+
+  final List<Plant> plantList;
+  final String emptyMessage;
+  final Widget Function(BuildContext, Plant)? trailingBuilder;
+
+  @override
+  Widget build(BuildContext context) {
     if (plantList.isEmpty) {
-      return Center(child: Text(emptyMessage));
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: Center(child: Text(emptyMessage)),
+      );
     }
 
-    return ListView.separated(
-      itemCount: plantList.length,
-      itemBuilder: (context, index) {
-        final plant = plantList[index];
-        final sizeAsText = plant.sizeLabel ?? '';
-        return _OpenContainerWrapper(
-          plantList: plantList,
-          index: index,
-          closedChild: ListTile(
-            title: Text(plant.name),
-            subtitle: Text(plant.scientificName ?? ''),
-            trailing: trailingBuilder?.call(context, plant) ?? Text(sizeAsText),
-          ),
-        );
-      },
-      separatorBuilder: (context, index) => const Divider(height: 1),
+    return SliverList(
+      delegate: SliverChildBuilderDelegate(
+        (context, index) {
+          if (index.isOdd) {
+            return const Divider(height: 1);
+          }
+
+          final plantIndex = index ~/ 2;
+          final plant = plantList[plantIndex];
+          final sizeAsText = plant.sizeLabel ?? '';
+          return _OpenContainerWrapper(
+            plantList: plantList,
+            index: plantIndex,
+            closedChild: ListTile(
+              title: Text(plant.name),
+              subtitle: Text(plant.scientificName ?? ''),
+              trailing:
+                  trailingBuilder?.call(context, plant) ?? Text(sizeAsText),
+            ),
+          );
+        },
+        childCount: plantList.length * 2 - 1,
+        semanticIndexCallback: (widget, index) =>
+            index.isEven ? index ~/ 2 : null,
+      ),
     );
   }
 }

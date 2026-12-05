@@ -83,7 +83,7 @@ void main() {
 
     expect(tester.widget<NavigationBar>(navigationBar).selectedIndex, 1);
     expect(find.byTooltip('Filtres'), findsOneWidget);
-    expect(find.byTooltip('Back'), findsNothing);
+    expect(find.byTooltip('Back'), findsOneWidget);
     final plantPageScaffold = find
         .ancestor(
           of: find.byTooltip('Filtres'),
@@ -92,6 +92,12 @@ void main() {
         .first;
     expect(tester.getSize(plantPageScaffold).height, greaterThan(500));
 
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<NavigationBar>(navigationBar).selectedIndex, 0);
+
+    await tester.tap(plantsDestination);
+    await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(tester.widget<NavigationBar>(navigationBar).selectedIndex, 0);
