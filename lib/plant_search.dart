@@ -1,11 +1,10 @@
 import 'dart:async';
 
-import 'package:app_jar/database_helper.dart';
 import 'package:app_jar/plant.dart';
 import 'package:app_jar/plant_list_view.dart';
 import 'package:app_jar/plant_scraper_api.dart';
+import 'package:app_jar/plant_search_results.dart';
 import 'package:flutter/material.dart';
-import 'package:sqflite/sqflite.dart' show DatabaseException;
 
 class PlantSearchDelegate extends SearchDelegate<void> {
   PlantSearchDelegate({
@@ -101,7 +100,8 @@ class _OnlineSearchPromptState extends State<_OnlineSearchPrompt> {
   DateTime? _startedAt;
   Duration _estimatedDuration = const Duration(seconds: 5);
   Duration _elapsed = Duration.zero;
-  List<Plant>? _results;
+  List<PlantScraperCandidate>? _results;
+  String? _searchId;
   String? _error;
   String _statusMessage = 'Préparation de la recherche…';
   double? _progress;
@@ -150,7 +150,7 @@ class _OnlineSearchPromptState extends State<_OnlineSearchPrompt> {
 
       _applySearchStatus(search);
       while (search.isInProgress) {
-        await Future<void>.delayed(const Duration(milliseconds: 750));
+        await Future<void>.delayed(const Duration(milliseconds: 250));
         if (!mounted) return;
         search = await _scraperApi.getSearchStatus(search.searchId);
         if (mounted) _applySearchStatus(search);
@@ -168,6 +168,7 @@ class _OnlineSearchPromptState extends State<_OnlineSearchPrompt> {
       }
       if (!mounted) return;
       setState(() {
+        _searchId = search.searchId;
         _results = search.results;
         _elapsed = DateTime.now().difference(_startedAt!);
         _progress = 1;
@@ -233,9 +234,11 @@ class _OnlineSearchPromptState extends State<_OnlineSearchPrompt> {
 
   @override
   Widget build(BuildContext context) {
-    if (_results != null) {
-      return _SavedPlantList(
-        plantList: _results!,
+    if (_results != null && _searchId != null) {
+      return OnlinePlantSearchResults(
+        candidates: _results!,
+        searchId: _searchId!,
+        scraperApi: _scraperApi,
         onPlantSaved: widget.onPlantSaved,
       );
     }
@@ -268,7 +271,8 @@ class _OnlineSearchPromptState extends State<_OnlineSearchPrompt> {
               const SizedBox(height: 6),
               Text(
                 'Écoulé : ${_elapsed.inSeconds} s / estimation '
-                '${_estimatedDuration.inSeconds} s, hors temps réseau.',
+                '${_estimatedDuration.inSeconds} s. Les fiches détaillées '
+                'seront chargées à votre demande.',
                 textAlign: TextAlign.center,
               ),
             ] else ...[
@@ -306,104 +310,6 @@ class _OnlineSearchPromptState extends State<_OnlineSearchPrompt> {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _SavedPlantList extends StatefulWidget {
-  const _SavedPlantList({
-    required this.plantList,
-    this.onPlantSaved,
-  });
-
-  final List<Plant> plantList;
-  final ValueChanged<Plant>? onPlantSaved;
-
-  @override
-  State<_SavedPlantList> createState() => _SavedPlantListState();
-}
-
-class _SavedPlantListState extends State<_SavedPlantList> {
-  final Set<String> _savedUrls = {};
-  final Set<String> _savingUrls = {};
-
-  Future<void> _savePlant(Plant plant) async {
-    final url = plant.sourceUrl;
-    if (url == null || url.isEmpty || _savingUrls.contains(url)) return;
-
-    setState(() {
-      _savingUrls.add(url);
-    });
-
-    late final bool wasInserted;
-    try {
-      wasInserted = await DatabaseHelper().savePlant(plant);
-    } on DatabaseException catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _savingUrls.remove(url);
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Impossible d’enregistrer la plante : $error')),
-      );
-      return;
-    }
-
-    if (!mounted) return;
-    setState(() {
-      _savingUrls.remove(url);
-      _savedUrls.add(url);
-    });
-    if (wasInserted) {
-      widget.onPlantSaved?.call(plant);
-    }
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          wasInserted
-              ? '${plant.name} ajoutée au catalogue.'
-              : '${plant.name} est déjà dans le catalogue.',
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return PlantListView(
-      plantList: widget.plantList,
-      emptyMessage: 'Aucun résultat trouvé.',
-      trailingBuilder: (context, plant) {
-        final url = plant.sourceUrl;
-        final isSaved = url != null && _savedUrls.contains(url);
-        final isSaving = url != null && _savingUrls.contains(url);
-        final sizeAsText = plant.sizeLabel;
-
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (sizeAsText != null) Text(sizeAsText),
-            IconButton(
-              tooltip: isSaved ? 'Déjà enregistrée' : 'Enregistrer la plante',
-              onPressed: url == null || url.isEmpty || isSaved || isSaving
-                  ? null
-                  : () => _savePlant(plant),
-              icon: isSaving
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Icon(
-                      isSaved
-                          ? Icons.bookmark_added
-                          : Icons.bookmark_add_outlined,
-                    ),
-            ),
-          ],
-        );
-      },
     );
   }
 }

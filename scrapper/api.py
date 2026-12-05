@@ -1,6 +1,7 @@
 import logging
 import json
 import os
+import re
 import threading
 import time
 import uuid
@@ -9,8 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import requests
 
-from config import DELAI_ENTRE_REQUETES
-from scraper_plantes import scraper_recherche
+from scraper_plantes import rechercher_candidats, scraper_fiche, scraper_recherche
 
 HOST = os.environ.get("SCRAPER_API_HOST", "127.0.0.1")
 PORT = 8765
@@ -21,7 +21,7 @@ SEARCHES_LOCK = threading.Lock()
 
 
 def _estimated_seconds():
-    return max(1, (MAX_RESULTS - 1) * DELAI_ENTRE_REQUETES)
+    return 1
 
 
 def _run_search(search_id, query):
@@ -36,34 +36,8 @@ def _run_search(search_id, query):
     LOGGER.info("Recherche démarrée (id=%s, terme=%r).", search_id, query)
     started_at = time.monotonic()
 
-    def report_progress(phase, completed, total):
-        with SEARCHES_LOCK:
-            SEARCHES[search_id].update(
-                phase=phase,
-                completed=completed,
-                total=total,
-            )
-        if phase == "plant":
-            LOGGER.info(
-                "Recherche %s : récupération de la fiche %s/%s.",
-                search_id,
-                completed + 1,
-                total,
-            )
-        elif phase == "scraping" and total:
-            LOGGER.info(
-                "Recherche %s : %s/%s fiche(s) traitée(s).",
-                search_id,
-                completed,
-                total,
-            )
-
     try:
-        plants = scraper_recherche(
-            query,
-            limit=MAX_RESULTS,
-            progress_callback=report_progress,
-        )
+        candidates = rechercher_candidats(query, limit=MAX_RESULTS)
     except Exception as error:
         LOGGER.exception("Échec de la recherche %s.", search_id)
         with SEARCHES_LOCK:
@@ -78,14 +52,14 @@ def _run_search(search_id, query):
         SEARCHES[search_id].update(
             status="completed",
             phase="completed",
-            completed=len(plants),
-            total=len(plants),
-            results=plants,
+            completed=len(candidates),
+            total=len(candidates),
+            candidates=candidates,
         )
     LOGGER.info(
-        "Recherche terminée (id=%s) : %s résultat(s) en %.1f s.",
+        "Catalogue interrogé (id=%s) : %s résultat(s) en %.1f s.",
         search_id,
-        len(plants),
+        len(candidates),
         duration,
     )
 
@@ -101,6 +75,17 @@ class ScraperApiHandler(BaseHTTPRequestHandler):
             )
             return
 
+        details_route = re.fullmatch(
+            r"/search/([0-9a-f]{32})/plants/([0-4])",
+            request.path,
+        )
+        if details_route:
+            self._send_plant_details(
+                details_route.group(1),
+                int(details_route.group(2)),
+            )
+            return
+
         if request.path.startswith("/search/"):
             search_id = request.path.removeprefix("/search/")
             with SEARCHES_LOCK:
@@ -109,6 +94,11 @@ class ScraperApiHandler(BaseHTTPRequestHandler):
             if payload is None:
                 self._send_json(404, {"error": "Recherche introuvable."})
                 return
+            candidates = payload.pop("candidates", [])
+            payload["results"] = [
+                {"id": index, "name": candidate["name"]}
+                for index, candidate in enumerate(candidates)
+            ]
             payload["search_id"] = search_id
             payload["estimated_seconds"] = _estimated_seconds()
             self._send_json(200, payload)
@@ -143,6 +133,7 @@ class ScraperApiHandler(BaseHTTPRequestHandler):
                 "phase": "queued",
                 "completed": 0,
                 "total": 0,
+                "candidates": [],
             }
 
         worker = threading.Thread(
@@ -172,6 +163,34 @@ class ScraperApiHandler(BaseHTTPRequestHandler):
                 "estimated_seconds": _estimated_seconds(),
             },
         )
+
+    def _send_plant_details(self, search_id, candidate_index):
+        with SEARCHES_LOCK:
+            search = SEARCHES.get(search_id)
+            candidates = search.get("candidates", []) if search else []
+            if (
+                search is None
+                or search.get("status") != "completed"
+                or candidate_index >= len(candidates)
+            ):
+                candidate_url = None
+            else:
+                candidate_url = candidates[candidate_index]["url"]
+
+        if candidate_url is None:
+            self._send_json(404, {"error": "Résultat de recherche introuvable."})
+            return
+
+        try:
+            plant = scraper_fiche(candidate_url)
+        except (requests.RequestException, ValueError) as error:
+            LOGGER.exception("Échec du chargement d’une fiche %s.", search_id)
+            self._send_json(502, {"error": f"Échec du chargement de la fiche : {error}"})
+            return
+        if plant is None:
+            self._send_json(502, {"error": "Impossible de charger la fiche plante."})
+            return
+        self._send_json(200, plant)
 
     def _validate_query(self, query):
         if not query:

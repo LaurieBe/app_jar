@@ -15,15 +15,16 @@ L’application Android appelle ce petit serveur local; elle ne lance pas Python
    python scrapper/api.py
    ```
 
-4. Laisser le serveur actif et lancer l’application sur l’émulateur Android. La recherche en ligne retourne au maximum cinq fiches.
+4. Laisser le serveur actif et lancer l’application sur l’émulateur Android. La recherche en ligne affiche d’abord jusqu’à cinq noms du catalogue. Les fiches détaillées ne sont chargées que pour les plantes ouvertes en aperçu ou sélectionnées pour être ajoutées à la collection.
 
 Par défaut, le service écoute uniquement sur l’ordinateur local et Flutter utilise `10.0.2.2`, l’adresse de l’émulateur Android pour joindre le PC hôte.
 
 ## Suivre une recherche
 
 - Dans le terminal du serveur, chaque recherche affiche les étapes de réception, d’acceptation, de démarrage, de récupération des fiches et de fin ou d’échec.
-- Dans l’application, le statut indique d’abord l’envoi à l’API, puis confirme que l’API a accepté et lancé la recherche. Il affiche ensuite la progression de récupération.
+- Dans l’application, le statut indique d’abord l’envoi à l’API, puis confirme que l’API a accepté et lancé la recherche dans le catalogue. Les résultats légers s’affichent avant tout chargement de fiche détaillée.
 - Si l’application ne reçoit aucune confirmation dans les 8 secondes, elle affiche une erreur de connexion et permet de réessayer. Le scraper continue ensuite côté API et ne bloque plus la connexion mobile pendant toute la durée de la recherche.
+- L’API charge les détails en utilisant l’identifiant d’une recherche et l’index d’un résultat; elle ne reçoit pas d’URL de fiche arbitraire depuis l’application.
 
 ## Utiliser un téléphone physique
 
@@ -44,4 +45,4 @@ Par défaut, le service écoute uniquement sur l’ordinateur local et Flutter u
 
    Remplacer `192.168.1.20` par l’adresse réelle du PC, puis relancer complètement l’application pour appliquer la valeur de compilation.
 
-Le service fournit aussi une estimation du temps basée sur le nombre maximal de fiches et le délai configuré entre les requêtes; le temps réseau réel peut être plus long. Cette API de développement n’offre pas d’authentification et utilise HTTP : ne l’exposez pas à Internet ni à un réseau non fiable. Pour une application publiée, utiliser un service hébergé et sécurisé.
+Le service fournit aussi une estimation indicative de la recherche dans le catalogue; le temps réseau réel peut être plus long. Cette API de développement n’offre pas d’authentification et utilise HTTP : ne l’exposez pas à Internet ni à un réseau non fiable. Pour une application publiée, utiliser un service hébergé et sécurisé.

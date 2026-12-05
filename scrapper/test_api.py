@@ -44,19 +44,20 @@ class ScraperApiTests(unittest.TestCase):
         started = threading.Event()
         release = threading.Event()
 
-        def fake_search(query, limit, progress_callback):
+        def fake_search(query, limit):
             self.assertEqual(query, "magnolia")
             self.assertEqual(limit, api.MAX_RESULTS)
-            progress_callback("catalogue", 0, 0)
-            progress_callback("scraping", 0, 1)
             started.set()
             release.wait(timeout=2)
-            progress_callback("plant", 0, 1)
-            progress_callback("scraping", 1, 1)
-            return [{"nom_complet": "Magnolia étoilé"}]
+            return [
+                {
+                    "name": "Magnolia étoilé",
+                    "url": "https://www.promessedefleurs.com/magnolia.html",
+                }
+            ]
 
         try:
-            with patch.object(api, "scraper_recherche", side_effect=fake_search):
+            with patch.object(api, "rechercher_candidats", side_effect=fake_search):
                 status_code, accepted = self._request_json(
                     "/search?q=magnolia",
                     method="POST",
@@ -69,7 +70,7 @@ class ScraperApiTests(unittest.TestCase):
                     accepted["search_id"],
                     "running",
                 )
-                self.assertEqual(running["phase"], "scraping")
+                self.assertEqual(running["phase"], "catalogue")
 
                 release.set()
                 completed = self._wait_for_status(
@@ -78,16 +79,49 @@ class ScraperApiTests(unittest.TestCase):
                 )
                 self.assertEqual(
                     completed["results"],
-                    [{"nom_complet": "Magnolia étoilé"}],
+                    [{"id": 0, "name": "Magnolia étoilé"}],
                 )
+                self.assertNotIn("url", completed["results"][0])
         finally:
             release.set()
+
+    def test_details_endpoint_loads_only_a_candidate_from_its_search(self):
+        with patch.object(
+            api,
+            "rechercher_candidats",
+            return_value=[
+                {
+                    "name": "Magnolia étoilé",
+                    "url": "https://www.promessedefleurs.com/magnolia.html",
+                }
+            ],
+        ):
+            _, accepted = self._request_json(
+                "/search?q=magnolia",
+                method="POST",
+            )
+            self._wait_for_status(accepted["search_id"], "completed")
+
+        plant = {
+            "url": "https://www.promessedefleurs.com/magnolia.html",
+            "nom_complet": "Magnolia étoilé",
+        }
+        with patch.object(api, "scraper_fiche", return_value=plant) as scrape:
+            status_code, details = self._request_json(
+                f"/search/{accepted['search_id']}/plants/0",
+            )
+
+        self.assertEqual(status_code, 200)
+        self.assertEqual(details, plant)
+        scrape.assert_called_once_with(
+            "https://www.promessedefleurs.com/magnolia.html",
+        )
 
     def test_post_exposes_scraper_failures(self):
         with self.assertLogs(api.LOGGER, level="ERROR"):
             with patch.object(
                 api,
-                "scraper_recherche",
+                "rechercher_candidats",
                 side_effect=ValueError("Catalogue indisponible"),
             ):
                 status_code, accepted = self._request_json(

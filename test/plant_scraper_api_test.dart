@@ -83,7 +83,7 @@ void main() {
             'total': 1,
             'estimated_seconds': 8,
             'results': [
-              {'nom_complet': 'Magnolia étoilé'},
+              {'id': 0, 'name': 'Magnolia étoilé'},
             ],
           }),
           200,
@@ -99,6 +99,30 @@ void main() {
     expect(search.isInProgress, isFalse);
     expect(search.results, hasLength(1));
     expect(search.results!.single.name, 'Magnolia étoilé');
+  });
+
+  test('loads full plant details for a catalogue result', () async {
+    final api = PlantScraperApi(
+      client: MockClient((request) async {
+        expect(request.method, 'GET');
+        expect(request.url.path, '/search/search-123/plants/2');
+        return http.Response(
+          jsonEncode({
+            'url': 'https://www.promessedefleurs.com/magnolia.html',
+            'nom_complet': 'Magnolia étoilé',
+            'nom_latin': 'Magnolia stellata',
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    addTearDown(api.close);
+
+    final plant = await api.loadPlantDetails('search-123', 2);
+
+    expect(plant.name, 'Magnolia étoilé');
+    expect(plant.sourceUrl, 'https://www.promessedefleurs.com/magnolia.html');
   });
 
   test('search sends the query and maps scraper results to plants', () async {

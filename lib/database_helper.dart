@@ -3,8 +3,10 @@ import 'package:path/path.dart';
 import 'dart:io';
 import 'package:app_jar/plant.dart';
 import 'dart:developer';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 
 class DatabaseHelper {
   //Crée une instance unique de DatabaseHelper au démarrage, stockée dans _instance
@@ -25,6 +27,22 @@ class DatabaseHelper {
   }
 
   Future<Database> _initDatabase() async {
+    if (kIsWeb) {
+      databaseFactory = databaseFactoryFfiWeb;
+      const path = 'plantes.db';
+
+      if (!await databaseExists(path)) {
+        final data = await rootBundle.load('assets/plantes.db');
+        final bytes = data.buffer.asUint8List(
+          data.offsetInBytes,
+          data.lengthInBytes,
+        );
+        await databaseFactory.writeDatabaseBytes(path, bytes);
+      }
+
+      return openDatabase(path);
+    }
+
     // Chemin de la base de données
     final appDir = await getApplicationDocumentsDirectory();
     final dbDir = Directory(join(appDir.path, 'databases'));
@@ -58,39 +76,41 @@ class DatabaseHelper {
 
     final plants = <Plant>[];
     for (final map in maps) {
-      plants.add(Plant(
-        name: map['nom_complet'] ?? '',
-        scientificName: map['nom_latin'],
-        sourceUrl: map['url'],
-        size: _parseDouble(map['hauteur']),
-        heightDescription: map['hauteur'],
-        width: map['largeur'],
-        growth: map['croissance'],
-        exposure: map['exposition'],
-        soil: map['type_sol'],
-        ph: map['ph_sol'],
-        watering: map['humidite_sol'],
-        hardiness: map['rusticite'],
-        floweringPeriod: map['periode_floraison'],
-        inflorescenceType: map['type_inflorescence'],
-        persistence: map['persistance_feuillage'],
-        foliageColor: map['couleur_feuillage'],
-        plantingPeriod: map['periode_plantation'],
-        pruning: map['taille'],
-        pruningDescription: map['desc_taille'],
-        pruningPeriod: map['periode_taille'],
-        area: null,
-        color: map['couleur_fleur'],
-        flowerBegin: null,
-        flowerEnd: null,
-        fruitBegin: null,
-        fruitEnd: null,
-        leavesBegin: null,
-        leavesEnd: null,
-        leavesDescription: map['feuillage'],
-        wish: null,
-        comment: map['description'],
-      ));
+      plants.add(
+        Plant(
+          name: map['nom_complet'] ?? '',
+          scientificName: map['nom_latin'],
+          sourceUrl: map['url'],
+          size: _parseDouble(map['hauteur']),
+          heightDescription: map['hauteur'],
+          width: map['largeur'],
+          growth: map['croissance'],
+          exposure: map['exposition'],
+          soil: map['type_sol'],
+          ph: map['ph_sol'],
+          watering: map['humidite_sol'],
+          hardiness: map['rusticite'],
+          floweringPeriod: map['periode_floraison'],
+          inflorescenceType: map['type_inflorescence'],
+          persistence: map['persistance_feuillage'],
+          foliageColor: map['couleur_feuillage'],
+          plantingPeriod: map['periode_plantation'],
+          pruning: map['taille'],
+          pruningDescription: map['desc_taille'],
+          pruningPeriod: map['periode_taille'],
+          area: null,
+          color: map['couleur_fleur'],
+          flowerBegin: null,
+          flowerEnd: null,
+          fruitBegin: null,
+          fruitEnd: null,
+          leavesBegin: null,
+          leavesEnd: null,
+          leavesDescription: map['feuillage'],
+          wish: null,
+          comment: map['description'],
+        ),
+      );
     }
 
     log('${plants.length} plantes chargées depuis SQLite');
@@ -104,33 +124,29 @@ class DatabaseHelper {
     }
 
     final db = await database;
-    final id = await db.insert(
-      'plantes',
-      {
-        'url': url,
-        'nom_complet': plant.name,
-        'nom_latin': plant.scientificName,
-        'hauteur': plant.heightDescription ?? plant.size?.toString(),
-        'largeur': plant.width,
-        'croissance': plant.growth,
-        'couleur_fleur': plant.color,
-        'periode_floraison': plant.floweringPeriod,
-        'type_inflorescence': plant.inflorescenceType,
-        'persistance_feuillage': plant.persistence,
-        'couleur_feuillage': plant.foliageColor,
-        'periode_plantation': plant.plantingPeriod,
-        'rusticite': plant.hardiness,
-        'exposition': plant.exposure,
-        'ph_sol': plant.ph,
-        'type_sol': plant.soil,
-        'humidite_sol': plant.watering,
-        'taille': plant.pruning,
-        'desc_taille': plant.pruningDescription,
-        'periode_taille': plant.pruningPeriod,
-        'description': plant.comment,
-      },
-      conflictAlgorithm: ConflictAlgorithm.ignore,
-    );
+    final id = await db.insert('plantes', {
+      'url': url,
+      'nom_complet': plant.name,
+      'nom_latin': plant.scientificName,
+      'hauteur': plant.heightDescription ?? plant.size?.toString(),
+      'largeur': plant.width,
+      'croissance': plant.growth,
+      'couleur_fleur': plant.color,
+      'periode_floraison': plant.floweringPeriod,
+      'type_inflorescence': plant.inflorescenceType,
+      'persistance_feuillage': plant.persistence,
+      'couleur_feuillage': plant.foliageColor,
+      'periode_plantation': plant.plantingPeriod,
+      'rusticite': plant.hardiness,
+      'exposition': plant.exposure,
+      'ph_sol': plant.ph,
+      'type_sol': plant.soil,
+      'humidite_sol': plant.watering,
+      'taille': plant.pruning,
+      'desc_taille': plant.pruningDescription,
+      'periode_taille': plant.pruningPeriod,
+      'description': plant.comment,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
     return id > 0;
   }
 
@@ -140,8 +156,9 @@ class DatabaseHelper {
     if (value is double) return value;
     if (value is int) return value.toDouble();
     if (value is String) {
-      final match =
-          RegExp(r'\d+(?:[,.]\d+)?').firstMatch(value.replaceAll(',', '.'));
+      final match = RegExp(
+        r'\d+(?:[,.]\d+)?',
+      ).firstMatch(value.replaceAll(',', '.'));
       return match == null ? null : double.tryParse(match.group(0)!);
     }
     return null;

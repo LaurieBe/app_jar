@@ -17,10 +17,12 @@ import requests
 from bs4 import BeautifulSoup
 import pandas as pd
 from collections.abc import Callable
+from html import unescape
 import sqlite3
 import time
 import re
 import os
+from urllib.parse import urlsplit
 from config import SEARCH_BASE_URL, HEADERS, DELAI_ENTRE_REQUETES, DB_PATH, SEARCH_TEXT
 
 # ─────────────────────────────────────────────
@@ -32,7 +34,7 @@ from config import SEARCH_BASE_URL, HEADERS, DELAI_ENTRE_REQUETES, DB_PATH, SEAR
 # LISTE DES URLs À SCRAPER
 # ─────────────────────────────────────────────
 
-def get_urls_from_search(search_text: str) -> list[str]:
+def _get_product_suggestions(search_text: str) -> list[dict]:
     response = requests.get(
         SEARCH_BASE_URL,
         params={"q": search_text},
@@ -44,12 +46,47 @@ def get_urls_from_search(search_text: str) -> list[str]:
     if not isinstance(data, list):
         raise ValueError("Le service de recherche a retourné un format invalide.")
     return [
-        item["url"]
+        item
         for item in data
         if isinstance(item, dict)
         and item.get("type") == "product"
         and isinstance(item.get("url"), str)
     ]
+
+
+def get_urls_from_search(search_text: str) -> list[str]:
+    return [item["url"] for item in _get_product_suggestions(search_text)]
+
+
+def rechercher_candidats(
+    search_text: str,
+    limit: int | None = None,
+) -> list[dict[str, str]]:
+    search_text = search_text.strip()
+    if not search_text:
+        raise ValueError("Le texte de recherche ne peut pas être vide.")
+    if limit is not None and limit <= 0:
+        return []
+
+    catalogue_host = urlsplit(SEARCH_BASE_URL).hostname
+    candidates = []
+    for item in _get_product_suggestions(search_text):
+        name = item.get("title")
+        url = item["url"]
+        parsed_url = urlsplit(url)
+        if (
+            not isinstance(name, str)
+            or not name.strip()
+            or parsed_url.scheme != "https"
+            or parsed_url.hostname != catalogue_host
+        ):
+            continue
+
+        candidates.append({"name": unescape(name).strip(), "url": url})
+        if limit is not None and len(candidates) >= limit:
+            break
+
+    return candidates
 
 
 # ─────────────────────────────────────────────

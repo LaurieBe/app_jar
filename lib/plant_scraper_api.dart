@@ -53,9 +53,40 @@ class PlantScraperApi {
     return _parseSearchStatus(response.body);
   }
 
+  Future<Plant> loadPlantDetails(String searchId, int candidateId) async {
+    final response = await _get(
+      _uri(
+        '/search/${Uri.encodeComponent(searchId)}/plants/$candidateId',
+      ),
+    );
+    return _parsePlants([jsonDecode(response.body)]).single;
+  }
+
   Future<List<Plant>> search(String query) async {
     final response = await _get(_uri('/search', {'q': query.trim()}));
     return _parsePlants(jsonDecode(response.body));
+  }
+
+  List<PlantScraperCandidate> _parseCandidates(dynamic body) {
+    if (body is! List) {
+      throw const FormatException(
+        'Les résultats du catalogue doivent être une liste.',
+      );
+    }
+
+    return body.map((record) {
+      if (record is! Map<String, dynamic>) {
+        throw const FormatException('Un résultat du catalogue est invalide.');
+      }
+      final id = record['id'];
+      final name = record['name'];
+      if (id is! int || id < 0 || name is! String || name.trim().isEmpty) {
+        throw const FormatException(
+          'Un résultat du catalogue ne contient pas les données requises.',
+        );
+      }
+      return PlantScraperCandidate(id: id, name: name);
+    }).toList();
   }
 
   List<Plant> _parsePlants(dynamic body) {
@@ -123,7 +154,7 @@ class PlantScraperApi {
     }
 
     final rawResults = body['results'];
-    final results = status == 'completed' ? _parsePlants(rawResults) : null;
+    final results = status == 'completed' ? _parseCandidates(rawResults) : null;
     final error = body['error'];
     if (status == 'failed' && error is! String) {
       throw const FormatException(
@@ -231,10 +262,17 @@ class PlantScraperSearchStatus {
   final int completed;
   final int total;
   final Duration estimatedDuration;
-  final List<Plant>? results;
+  final List<PlantScraperCandidate>? results;
   final String? error;
 
   bool get isInProgress => status == 'queued' || status == 'running';
+}
+
+class PlantScraperCandidate {
+  const PlantScraperCandidate({required this.id, required this.name});
+
+  final int id;
+  final String name;
 }
 
 class PlantScraperApiException implements Exception {
