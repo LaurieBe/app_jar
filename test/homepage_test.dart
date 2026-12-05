@@ -68,6 +68,35 @@ void main() {
     await tester.pumpAndSettle();
 
     final navigationBar = find.byType(NavigationBar);
+    final navigationBarContext = tester.element(navigationBar);
+    final navigationBarTheme = NavigationBarTheme.of(navigationBarContext);
+    final colors = Theme.of(navigationBarContext).colorScheme;
+    const selectedState = {WidgetState.selected};
+    const unselectedState = <WidgetState>{};
+    expect(
+      navigationBarTheme.iconTheme!
+          .resolve(selectedState)!
+          .color,
+      colors.onPrimaryContainer,
+    );
+    expect(
+      navigationBarTheme.iconTheme!
+          .resolve(unselectedState)!
+          .color,
+      colors.onSecondaryContainer,
+    );
+    expect(
+      navigationBarTheme.labelTextStyle!
+          .resolve(selectedState)!
+          .color,
+      colors.onPrimaryContainer,
+    );
+    expect(
+      navigationBarTheme.labelTextStyle!
+          .resolve(unselectedState)!
+          .color,
+      colors.onSecondaryContainer,
+    );
     expect(tester.getSize(find.byType(IndexedStack)).height, greaterThan(500));
     expect(
       find.ancestor(of: navigationBar, matching: find.byType(SafeArea)),
@@ -82,6 +111,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.widget<NavigationBar>(navigationBar).selectedIndex, 1);
+    expect(find.byType(SearchBar), findsOneWidget);
     expect(find.byTooltip('Filtres'), findsOneWidget);
     expect(find.byTooltip('Back'), findsOneWidget);
     final plantPageScaffold = find

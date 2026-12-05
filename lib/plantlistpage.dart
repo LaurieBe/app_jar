@@ -23,6 +23,8 @@ class PlantListPage extends StatefulWidget {
 class _PlantListPageState extends State<PlantListPage> {
   late List<Plant> _plantList;
   _PlantFilters _filters = const _PlantFilters();
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
 
   @override
   void initState() {
@@ -37,6 +39,13 @@ class _PlantListPageState extends State<PlantListPage> {
       _plantList = List<Plant>.of(widget.plantList);
     }
   }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   void _handlePlantSaved(Plant plant) {
     widget.onPlantSaved?.call(plant);
     if (!_plantList.any((existing) => existing.sourceUrl == plant.sourceUrl)) {
@@ -45,58 +54,192 @@ class _PlantListPageState extends State<PlantListPage> {
     setState(() {});
   }
 
+  void _openPlantSearch([String query = '']) {
+    showSearch<void>(
+      context: context,
+      delegate: PlantSearchDelegate(
+        plantList: _plantList,
+        onPlantSaved: _handlePlantSaved,
+      ),
+      query: query,
+    );
+  }
 
+  void _handleSearchChanged(String query) {
+    setState(() => _searchQuery = query);
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() => _searchQuery = '');
+  }
+
+  int get _activeFilterCount {
+    return [
+      _filters.exposure.isNotEmpty,
+      _filters.foliage.isNotEmpty,
+      _filters.heightBands.isNotEmpty,
+      _filters.floweringMonths.isNotEmpty ||
+          _filters.floweringSeasons.isNotEmpty,
+      _filters.minimumTemperature != null,
+    ].where((isActive) => isActive).length;
+  }
+
+  void _toggleExposure(String? exposure) {
+    final selectedExposures = Set<String>.of(_filters.exposure);
+    if (exposure == null) {
+      selectedExposures.clear();
+    } else if (!selectedExposures.add(exposure)) {
+      selectedExposures.remove(exposure);
+    }
+
+    setState(() {
+      _filters = _copyFilters(exposure: selectedExposures);
+    });
+  }
+
+  void _resetFilters() {
+    setState(() {
+      _filters = _PlantFilters(sortOrder: _filters.sortOrder);
+    });
+  }
+
+  void _changeSortOrder(_PlantSortOrder sortOrder) {
+    setState(() {
+      _filters = _copyFilters(sortOrder: sortOrder);
+    });
+  }
+
+  _PlantFilters _copyFilters({
+    Set<String>? exposure,
+    _PlantSortOrder? sortOrder,
+  }) {
+    return _PlantFilters(
+      exposure: exposure ?? _filters.exposure,
+      foliage: _filters.foliage,
+      heightBands: _filters.heightBands,
+      floweringMonths: _filters.floweringMonths,
+      floweringSeasons: _filters.floweringSeasons,
+      minimumTemperature: _filters.minimumTemperature,
+      sortOrder: sortOrder ?? _filters.sortOrder,
+    );
+  }
 
   // STRUCTURE DE LA PAGE // 
   
 
-
   @override
   Widget build(BuildContext context) {
     final visiblePlants = _filteredPlantList;
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     return Scaffold(
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
             expandedHeight: 160,
             pinned: true,
-            leading: widget.showBackButton ? const BackButton() : null,
-            flexibleSpace: const FlexibleSpaceBar(
-              title: Text('Plantes'),
-              titlePadding: null,
+            flexibleSpace: FlexibleSpaceBar(
+              title: Text(
+                'Mes plantes',
+                style: textTheme.headlineMedium,
+              ),
+              titlePadding : const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 16),
             ),
-            actions: [
-              IconButton(
-                tooltip: 'Rechercher',
-                icon: const Icon(Icons.search),
-                onPressed: () {
-                  showSearch<void>(
-                    context: context,
-                    delegate: PlantSearchDelegate(
-                      plantList: _plantList,
-                      onPlantSaved: _handlePlantSaved,
+
+          ),
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _PinnedHeaderDelegate(
+              height: 72,
+              child: _PlantSearchAndFilterBar(
+                controller: _searchController,
+                query: _searchQuery,
+                activeFilterCount: _activeFilterCount,
+                onChanged: _handleSearchChanged,
+                onSubmitted: _openPlantSearch,
+                onClear: _clearSearch,
+                onOpenFilters: _showFilterSheet,
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: _QuickExposureFilters(
+              exposures: _availableExposures,
+              selectedExposures: _filters.exposure,
+              plantCount: _plantList.length,
+              activeFilterCount: _activeFilterCount,
+              onExposureSelected: _toggleExposure,
+              onClearFilters: _resetFilters,
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 4, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${visiblePlants.length} '
+                      '${visiblePlants.length == 1 ? 'plante' : 'plantes'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodySmall,
                     ),
-                  );
-                },
+                  ),
+                  PopupMenuButton<_PlantSortOrder>(
+                    tooltip: 'Trier les plantes',
+                    initialValue: _filters.sortOrder,
+                    onSelected: _changeSortOrder,
+                    itemBuilder: (context) => [
+                      for (final sortOrder in _PlantSortOrder.values)
+                        PopupMenuItem(
+                          value: sortOrder,
+                          child: Text(_sortOrderLabel(sortOrder)),
+                        ),
+                    ],
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.sort,
+                          size: 18,
+                          color: colors.primary,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          _shortSortOrderLabel(_filters.sortOrder),
+                          style: textTheme.labelLarge?.copyWith(
+                            color: colors.primary,
+                          ),
+                        ),
+                        Icon(
+                          Icons.arrow_drop_down,
+                          color: colors.primary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              IconButton(
-                tooltip: 'Filtres',
-                icon: const Icon(Icons.filter_list),
-                onPressed: _showFilterSheet,
-              ),
-            ],
+            ),
           ),
           PlantListSliver(
             plantList: visiblePlants,
-            emptyMessage: _plantList.isEmpty
-                ? 'Aucune plante dans la collection.'
-                : 'Aucune plante ne correspond aux filtres.',
+            emptyMessage: _emptyMessage,
           ),
         ],
       ),
     );
   }
 
+  String get _emptyMessage {
+    if (_plantList.isEmpty) return 'Aucune plante dans la collection.';
+    if (_searchQuery.trim().isNotEmpty) {
+      return 'Aucune plante ne correspond à la recherche.';
+    }
+    return 'Aucune plante ne correspond aux filtres.';
+  }
 
 
   // COMPOSANTS DE FILTRAGE //
@@ -105,7 +248,8 @@ class _PlantListPageState extends State<PlantListPage> {
 
   List<Plant> get _filteredPlantList {
     final filteredPlants = _plantList.where((plant) {
-      return _matchesSelectedExposure(plant.exposure) &&
+      return _matchesSearchQuery(plant) &&
+          _matchesSelectedExposure(plant.exposure) &&
           _matchesSelectedValue(_filters.foliage, plant.persistence) &&
           _matchesSelectedHeight(plant) &&
           _matchesSelectedFloweringPeriod(plant.floweringPeriod) &&
@@ -114,6 +258,13 @@ class _PlantListPageState extends State<PlantListPage> {
 
     filteredPlants.sort(_comparePlants);
     return filteredPlants;
+  }
+
+  bool _matchesSearchQuery(Plant plant) {
+    final query = _searchQuery.trim().toLowerCase();
+    if (query.isEmpty) return true;
+    return plant.name.toLowerCase().contains(query) ||
+        (plant.scientificName?.toLowerCase().contains(query) ?? false);
   }
 
   int _comparePlants(Plant first, Plant second) {
@@ -594,7 +745,6 @@ class _PlantFilterSheetState extends State<_PlantFilterSheet> {
   late bool _isFloweringMonthRangeActive =
       widget.initialFilters.floweringMonths.isNotEmpty;
   late double? _minimumTemperature = widget.initialFilters.minimumTemperature;
-  late _PlantSortOrder _sortOrder = widget.initialFilters.sortOrder;
 
   Set<int> get _selectedFloweringMonths {
     if (!_isFloweringMonthRangeActive) return {};
@@ -615,7 +765,6 @@ class _PlantFilterSheetState extends State<_PlantFilterSheet> {
       _floweringMonthRange = const RangeValues(1, 12);
       _isFloweringMonthRangeActive = false;
       _minimumTemperature = null;
-      _sortOrder = _PlantSortOrder.nameAscending;
     });
   }
 
@@ -629,7 +778,7 @@ class _PlantFilterSheetState extends State<_PlantFilterSheet> {
         floweringSeasons:
             Set<_PlantSeason>.unmodifiable(_selectedFloweringSeasons),
         minimumTemperature: _minimumTemperature,
-        sortOrder: _sortOrder,
+        sortOrder: widget.initialFilters.sortOrder,
       ),
     );
   }
@@ -655,7 +804,7 @@ class _PlantFilterSheetState extends State<_PlantFilterSheet> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Filtres et tri',
+                      'Filtres',
                       style: theme.textTheme.titleLarge,
                     ),
                   ),
@@ -730,58 +879,13 @@ class _PlantFilterSheetState extends State<_PlantFilterSheet> {
                         ),
                       ),
                     ),
-                    _buildDropdownSection(
-                      title: 'Trier par',
-                      sectionKey: 'sort',
-                      initiallyExpanded: false,
-                      child: InputDecorator(
-                        decoration: const InputDecoration(
-                          labelText: 'Trier par',
-                          border: OutlineInputBorder(),
-                        ),
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<_PlantSortOrder>(
-                            key: const ValueKey('plant-sort-order'),
-                            isExpanded: true,
-                            value: _sortOrder,
-                            items: const [
-                              DropdownMenuItem(
-                                value: _PlantSortOrder.nameAscending,
-                                child: Text('Nom A–Z'),
-                              ),
-                              DropdownMenuItem(
-                                value: _PlantSortOrder.nameDescending,
-                                child: Text('Nom Z–A'),
-                              ),
-                              DropdownMenuItem(
-                                value: _PlantSortOrder.heightAscending,
-                                child: Text('Hauteur croissante'),
-                              ),
-                              DropdownMenuItem(
-                                value: _PlantSortOrder.heightDescending,
-                                child: Text('Hauteur décroissante'),
-                              ),
-                              DropdownMenuItem(
-                                value: _PlantSortOrder.floweringAscending,
-                                child: Text('Floraison la plus précoce'),
-                              ),
-                            ],
-                            onChanged: (value) {
-                              if (value != null) {
-                                setState(() => _sortOrder = value);
-                              }
-                            },
-                          ),
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),
               const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
-                child: ElevatedButton(
+                child: FilledButton(
                   onPressed: _apply,
                   child: const Text('Appliquer'),
                 ),
@@ -908,6 +1012,180 @@ class _PlantFilterSheetState extends State<_PlantFilterSheet> {
       initiallyExpanded: initiallyExpanded,
       title: Text(title),
       children: [child],
+    );
+  }
+}
+
+String _sortOrderLabel(_PlantSortOrder sortOrder) {
+  switch (sortOrder) {
+    case _PlantSortOrder.nameAscending:
+      return 'Nom A–Z';
+    case _PlantSortOrder.nameDescending:
+      return 'Nom Z–A';
+    case _PlantSortOrder.heightAscending:
+      return 'Hauteur croissante';
+    case _PlantSortOrder.heightDescending:
+      return 'Hauteur décroissante';
+    case _PlantSortOrder.floweringAscending:
+      return 'Floraison la plus précoce';
+  }
+}
+
+String _shortSortOrderLabel(_PlantSortOrder sortOrder) {
+  switch (sortOrder) {
+    case _PlantSortOrder.nameAscending:
+      return 'Nom A–Z';
+    case _PlantSortOrder.nameDescending:
+      return 'Nom Z–A';
+    case _PlantSortOrder.heightAscending:
+      return 'Hauteur ↑';
+    case _PlantSortOrder.heightDescending:
+      return 'Hauteur ↓';
+    case _PlantSortOrder.floweringAscending:
+      return 'Floraison ↑';
+  }
+}
+
+class _PinnedHeaderDelegate extends SliverPersistentHeaderDelegate {
+  const _PinnedHeaderDelegate({
+    required this.height,
+    required this.child,
+  });
+
+  final double height;
+  final Widget child;
+
+  @override
+  double get minExtent => height;
+
+  @override
+  double get maxExtent => height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return child;
+  }
+
+  @override
+  bool shouldRebuild(covariant _PinnedHeaderDelegate oldDelegate) {
+    return oldDelegate.height != height || oldDelegate.child != child;
+  }
+}
+
+class _PlantSearchAndFilterBar extends StatelessWidget {
+  const _PlantSearchAndFilterBar({
+    required this.controller,
+    required this.query,
+    required this.activeFilterCount,
+    required this.onChanged,
+    required this.onSubmitted,
+    required this.onClear,
+    required this.onOpenFilters,
+  });
+
+  final TextEditingController controller;
+  final String query;
+  final int activeFilterCount;
+  final ValueChanged<String> onChanged;
+  final ValueChanged<String> onSubmitted;
+  final VoidCallback onClear;
+  final VoidCallback onOpenFilters;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return ColoredBox(
+      color: colors.surface,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: SearchBar(
+                controller: controller,
+                hintText: 'Rechercher vos plantes',
+                leading: const Icon(Icons.search),
+                trailing: [
+                  if (query.isNotEmpty)
+                    IconButton(
+                      tooltip: 'Effacer la recherche',
+                      icon: const Icon(Icons.clear),
+                      onPressed: onClear,
+                    ),
+                ],
+                onChanged: onChanged,
+                onSubmitted: onSubmitted,
+                textInputAction: TextInputAction.search,
+                backgroundColor: WidgetStatePropertyAll(
+                  colors.surfaceContainerLowest,
+                ),
+                elevation: const WidgetStatePropertyAll(0),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Badge(
+              isLabelVisible: activeFilterCount > 0,
+              label: Text('$activeFilterCount'),
+              child: IconButton.filledTonal(
+                tooltip: 'Filtres',
+                onPressed: onOpenFilters,
+                icon: const Icon(Icons.tune),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickExposureFilters extends StatelessWidget {
+  const _QuickExposureFilters({
+    required this.exposures,
+    required this.selectedExposures,
+    required this.plantCount,
+    required this.activeFilterCount,
+    required this.onExposureSelected,
+    required this.onClearFilters,
+  });
+
+  final List<String> exposures;
+  final Set<String> selectedExposures;
+  final int plantCount;
+  final int activeFilterCount;
+  final ValueChanged<String?> onExposureSelected;
+  final VoidCallback onClearFilters;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 56,
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        scrollDirection: Axis.horizontal,
+        itemCount: exposures.length + 1,
+        separatorBuilder: (context, index) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return FilterChip(
+              label: Text('Toutes ($plantCount)'),
+              selected: activeFilterCount == 0,
+              onSelected: (_) => onClearFilters(),
+            );
+          }
+
+          final exposure = exposures[index - 1];
+          return FilterChip(
+            label: Text(exposure),
+            selected: selectedExposures.contains(exposure),
+            onSelected: (_) => onExposureSelected(exposure),
+          );
+        },
+      ),
     );
   }
 }

@@ -98,32 +98,55 @@ class _HomePageState extends State<HomePage> {
                 color: colors.surfaceContainerLowest,
                 child: SafeArea(
                   top: false,
-                  child: NavigationBar(
-                    selectedIndex: _selectedIndex,
-                    onDestinationSelected: (index) {
-                      setState(() {
-                        _selectedIndex = index;
-                      });
-                    },
-                    backgroundColor: colors.surfaceContainerLowest,
-                    indicatorColor: colors.primaryContainer,
-                    destinations: const [
-                      NavigationDestination(
-                        icon: Icon(Icons.home_outlined),
-                        selectedIcon: Icon(Icons.home),
-                        label: 'Accueil',
+                  child: NavigationBarTheme(
+                    data: NavigationBarThemeData(
+                      iconTheme:
+                          WidgetStateProperty.resolveWith<IconThemeData?>(
+                        (states) => IconThemeData(
+                          color: states.contains(WidgetState.selected)
+                              ? colors.onPrimaryContainer
+                              : colors.onSecondaryContainer,
+                        ),
                       ),
-                      NavigationDestination(
-                        icon: Icon(Icons.eco_outlined),
-                        selectedIcon: Icon(Icons.eco),
-                        label: 'Plantes',
+                      labelTextStyle:
+                          WidgetStateProperty.resolveWith<TextStyle?>(
+                        (states) => Theme.of(context)
+                            .textTheme
+                            .labelMedium
+                            ?.copyWith(
+                              color: states.contains(WidgetState.selected)
+                                  ? colors.onPrimaryContainer
+                                  : colors.onSecondaryContainer,
+                            ),
                       ),
-                      NavigationDestination(
-                        icon: Icon(Icons.grid_view_outlined),
-                        selectedIcon: Icon(Icons.grid_view_rounded),
-                        label: 'Zones',
-                      ),
-                    ],
+                    ),
+                    child: NavigationBar(
+                      selectedIndex: _selectedIndex,
+                      onDestinationSelected: (index) {
+                        setState(() {
+                          _selectedIndex = index;
+                        });
+                      },
+                      backgroundColor: colors.surfaceContainerLowest,
+                      indicatorColor: colors.primaryContainer,
+                      destinations: const [
+                        NavigationDestination(
+                          icon: Icon(Icons.home_outlined),
+                          selectedIcon: Icon(Icons.home),
+                          label: 'Accueil',
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.eco_outlined),
+                          selectedIcon: Icon(Icons.eco),
+                          label: 'Plantes',
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.grid_view_outlined),
+                          selectedIcon: Icon(Icons.grid_view_rounded),
+                          label: 'Zones',
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
