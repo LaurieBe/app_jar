@@ -6,8 +6,9 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
 void main() {
-  testWidgets('shows app version and build number on the home page',
-      (tester) async {
+  testWidgets('shows app version and build number on the home page', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(360, 800));
     addTearDown(() async {
       await tester.binding.setSurfaceSize(null);
@@ -30,8 +31,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('v1.0.0+1'), findsOneWidget);
-    expect(find.text('Plantes'), findsOneWidget);
-    expect(find.text('Zones'), findsOneWidget);
+    expect(find.text('Plantes'), findsNWidgets(2));
+    expect(find.text('Zones'), findsNWidgets(2));
+    expect(find.byType(NavigationBar), findsOneWidget);
     expect(
       (tester.widget<GridView>(find.byType(GridView)).gridDelegate
               as SliverGridDelegateWithFixedCrossAxisCount)
@@ -46,6 +48,63 @@ void main() {
       find.descendant(of: plantCard, matching: find.byType(Column)),
       findsOneWidget,
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('bottom navigation switches between the three main pages', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 720));
+    addTearDown(() async {
+      await tester.binding.setSurfaceSize(null);
+    });
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => AppModel(),
+        child: const MaterialApp(home: HomePage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final navigationBar = find.byType(NavigationBar);
+    final plantsDestination = find.descendant(
+      of: navigationBar,
+      matching: find.text('Plantes'),
+    );
+    await tester.tap(plantsDestination);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<NavigationBar>(navigationBar).selectedIndex, 1);
+    expect(find.byTooltip('Filtres'), findsOneWidget);
+    expect(find.byTooltip('Back'), findsNothing);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(tester.widget<NavigationBar>(navigationBar).selectedIndex, 0);
+
+    final zonesDestination = find.descendant(
+      of: navigationBar,
+      matching: find.text('Zones'),
+    );
+    await tester.tap(zonesDestination);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<NavigationBar>(navigationBar).selectedIndex, 2);
+    expect(
+      find.text('Aucune zone renseignée pour vos plantes.'),
+      findsOneWidget,
+    );
+
+    final homeDestination = find.descendant(
+      of: navigationBar,
+      matching: find.text('Accueil'),
+    );
+    await tester.tap(homeDestination);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<NavigationBar>(navigationBar).selectedIndex, 0);
+    expect(find.text('Explorer'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

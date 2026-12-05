@@ -1,3 +1,5 @@
+import 'dart:developer';
+
 import 'package:app_jar/app_theme.dart';
 import 'package:app_jar/database_helper.dart';
 import 'package:app_jar/homepage.dart';
@@ -6,7 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 void main() {
-  runApp(ChangeNotifierProvider(
+  runApp(
+    ChangeNotifierProvider(
       create: (context) => AppModel(),
       builder: (context, child) {
         return MaterialApp(
@@ -14,7 +17,9 @@ void main() {
           title: "Lil'garden",
           home: const _StartupScreen(),
         );
-      }));
+      },
+    ),
+  );
 }
 
 class _StartupScreen extends StatefulWidget {
@@ -26,6 +31,8 @@ class _StartupScreen extends StatefulWidget {
 
 class _StartupScreenState extends State<_StartupScreen> {
   bool _isReady = false;
+  bool _isLoading = true;
+  String? _loadError;
 
   @override
   void initState() {
@@ -37,14 +44,31 @@ class _StartupScreenState extends State<_StartupScreen> {
     final minimumSplashDuration = Future<void>.delayed(
       const Duration(milliseconds: 1500),
     );
-    final plants = await DatabaseHelper().loadPlantsFromDB();
-    await minimumSplashDuration;
 
-    if (!mounted) return;
-    context.read<AppModel>().plantList = plants;
-    setState(() {
-      _isReady = true;
-    });
+    try {
+      final plants = await DatabaseHelper().loadPlantsFromDB();
+      await minimumSplashDuration;
+
+      if (!mounted) return;
+      context.read<AppModel>().replacePlants(plants);
+      setState(() {
+        _isLoading = false;
+        _isReady = true;
+      });
+    } catch (error, stackTrace) {
+      await minimumSplashDuration;
+
+      if (!mounted) return;
+      log(
+        'Erreur lors de l’initialisation de la base de plantes.',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      setState(() {
+        _loadError = 'Impossible de charger les plantes.';
+        _isLoading = false;
+      });
+    }
   }
 
   @override
@@ -70,9 +94,27 @@ class _StartupScreenState extends State<_StartupScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Préparation de votre jardin...',
+              _loadError ?? 'Préparation de votre jardin...',
               style: Theme.of(context).textTheme.bodyMedium,
             ),
+            if (_isLoading) ...[
+              const SizedBox(height: 16),
+              const CircularProgressIndicator(),
+            ],
+            if (_loadError != null) ...[
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () {
+                  setState(() {
+                    _loadError = null;
+                    _isLoading = true;
+                  });
+                  _initialize();
+                },
+                icon: const Icon(Icons.refresh),
+                label: const Text('Réessayer'),
+              ),
+            ],
           ],
         ),
       ),

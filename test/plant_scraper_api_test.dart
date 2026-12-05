@@ -6,6 +6,24 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  test('uses the configured base URI for scraper requests', () async {
+    final api = PlantScraperApi(
+      baseUri: Uri.parse('http://192.168.1.20:8765'),
+      client: MockClient((request) async {
+        expect(request.url.host, '192.168.1.20');
+        expect(request.url.port, 8765);
+        return http.Response(
+          jsonEncode({'estimated_seconds': 8}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    addTearDown(api.close);
+
+    expect(await api.estimateSearchDuration(), const Duration(seconds: 8));
+  });
+
   test('estimate uses the scraper delay returned by the local API', () async {
     final api = PlantScraperApi(
       client: MockClient((request) async {
@@ -22,6 +40,67 @@ void main() {
     expect(await api.estimateSearchDuration(), const Duration(seconds: 8));
   });
 
+  test('submits a search and reports that the API accepted it', () async {
+    final api = PlantScraperApi(
+      client: MockClient((request) async {
+        expect(request.method, 'POST');
+        expect(request.url.path, '/search');
+        expect(request.url.queryParameters['q'], 'magnolia');
+        return http.Response(
+          jsonEncode({
+            'search_id': 'search-123',
+            'status': 'queued',
+            'phase': 'queued',
+            'completed': 0,
+            'total': 0,
+            'estimated_seconds': 8,
+          }),
+          202,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    addTearDown(api.close);
+
+    final search = await api.startSearch(' magnolia ');
+
+    expect(search.searchId, 'search-123');
+    expect(search.isInProgress, isTrue);
+    expect(search.estimatedDuration, const Duration(seconds: 8));
+  });
+
+  test('reads search progress and completed results from the API', () async {
+    final api = PlantScraperApi(
+      client: MockClient((request) async {
+        expect(request.method, 'GET');
+        expect(request.url.path, '/search/search-123');
+        return http.Response(
+          jsonEncode({
+            'search_id': 'search-123',
+            'status': 'completed',
+            'phase': 'completed',
+            'completed': 1,
+            'total': 1,
+            'estimated_seconds': 8,
+            'results': [
+              {'nom_complet': 'Magnolia étoilé'},
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    addTearDown(api.close);
+
+    final search = await api.getSearchStatus('search-123');
+
+    expect(search.status, 'completed');
+    expect(search.isInProgress, isFalse);
+    expect(search.results, hasLength(1));
+    expect(search.results!.single.name, 'Magnolia étoilé');
+  });
+
   test('search sends the query and maps scraper results to plants', () async {
     final api = PlantScraperApi(
       client: MockClient((request) async {
@@ -36,7 +115,7 @@ void main() {
               'hauteur': '3,5 m',
               'exposition': 'Soleil',
               'humidite_sol': 'Frais',
-            }
+            },
           ]),
           200,
           headers: {'content-type': 'application/json'},
@@ -70,8 +149,11 @@ void main() {
     expect(
       () => api.search('magnolia'),
       throwsA(
-        isA<PlantScraperApiException>()
-            .having((error) => error.message, 'message', 'Site indisponible'),
+        isA<PlantScraperApiException>().having(
+          (error) => error.message,
+          'message',
+          'Site indisponible',
+        ),
       ),
     );
   });

@@ -14,10 +14,12 @@ class PlantListPage extends StatefulWidget {
     super.key,
     required this.plantList,
     this.onPlantSaved,
+    this.showBackButton = true,
   });
 
   final List<Plant> plantList;
   final ValueChanged<Plant>? onPlantSaved;
+  final bool showBackButton;
 
   @override
   State<PlantListPage> createState() => _PlantListPageState();
@@ -30,14 +32,14 @@ class _PlantListPageState extends State<PlantListPage> {
   @override
   void initState() {
     super.initState();
-    _plantList = widget.plantList;
+    _plantList = List<Plant>.of(widget.plantList);
   }
 
   @override
   void didUpdateWidget(covariant PlantListPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.plantList != widget.plantList) {
-      _plantList = widget.plantList;
+      _plantList = List<Plant>.of(widget.plantList);
     }
   }
 
@@ -49,12 +51,15 @@ class _PlantListPageState extends State<PlantListPage> {
     setState(() {});
   }
 
+  // STRUCTURE DE LA PAGE // 
+  
   @override
   Widget build(BuildContext context) {
     final visiblePlants = _filteredPlantList;
     return Scaffold(
       appBar: AppBar(
-        leading: const BackButton(),
+        automaticallyImplyLeading: widget.showBackButton,
+        leading: widget.showBackButton ? const BackButton() : null,
         title: const Text('Plantes'),
         actions: [
           IconButton(
@@ -328,16 +333,15 @@ class _OnlineSearchPrompt extends StatefulWidget {
 }
 
 class _OnlineSearchPromptState extends State<_OnlineSearchPrompt> {
-  static const _fallbackEstimate = Duration(seconds: 8);
-
   late final PlantScraperApi _scraperApi;
   Timer? _progressTimer;
   DateTime? _startedAt;
-  Duration _estimatedDuration = _fallbackEstimate;
+  Duration _estimatedDuration = const Duration(seconds: 5);
   Duration _elapsed = Duration.zero;
   List<Plant>? _results;
   String? _error;
-  double _progress = 0;
+  String _statusMessage = 'Préparation de la recherche…';
+  double? _progress;
   bool _isLoading = false;
 
   @override
@@ -361,32 +365,47 @@ class _OnlineSearchPromptState extends State<_OnlineSearchPrompt> {
       _error = null;
       _results = null;
       _elapsed = Duration.zero;
-      _progress = 0;
+      _progress = null;
+      _statusMessage = 'Envoi de la recherche à l’API…';
       _startedAt = DateTime.now();
     });
 
     _progressTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (!mounted || _startedAt == null) return;
       final elapsed = DateTime.now().difference(_startedAt!);
-      final estimatedProgress =
-          elapsed.inMilliseconds / _estimatedDuration.inMilliseconds;
       setState(() {
         _elapsed = elapsed;
-        _progress = estimatedProgress.clamp(0.0, 0.95).toDouble();
       });
     });
 
     try {
-      final estimate = await _scraperApi.estimateSearchDuration();
+      var search = await _scraperApi.startSearch(widget.query);
       if (!mounted) return;
       setState(() {
-        _estimatedDuration = estimate;
+        _estimatedDuration = search.estimatedDuration;
       });
 
-      final results = await _scraperApi.search(widget.query);
+      _applySearchStatus(search);
+      while (search.isInProgress) {
+        await Future<void>.delayed(const Duration(milliseconds: 750));
+        if (!mounted) return;
+        search = await _scraperApi.getSearchStatus(search.searchId);
+        if (mounted) _applySearchStatus(search);
+      }
+
+      if (search.status == 'failed') {
+        throw PlantScraperApiException(
+          search.error ?? 'La recherche a échoué côté API.',
+        );
+      }
+      if (search.status != 'completed' || search.results == null) {
+        throw const FormatException(
+          'L’API a terminé sans renvoyer le résultat de la recherche.',
+        );
+      }
       if (!mounted) return;
       setState(() {
-        _results = results;
+        _results = search.results;
         _elapsed = DateTime.now().difference(_startedAt!);
         _progress = 1;
       });
@@ -408,6 +427,45 @@ class _OnlineSearchPromptState extends State<_OnlineSearchPrompt> {
         });
       }
     }
+  }
+
+  void _applySearchStatus(PlantScraperSearchStatus search) {
+    if (!mounted) return;
+
+    setState(() {
+      if (search.status == 'queued') {
+        _statusMessage = 'Demande reçue par l’API, démarrage en cours…';
+        _progress = null;
+      } else if (search.status == 'completed') {
+        _statusMessage = 'Recherche terminée.';
+        _progress = 1;
+      } else if (search.status == 'failed') {
+        _statusMessage = 'L’API a signalé un échec.';
+        _progress = null;
+      } else {
+        switch (search.phase) {
+          case 'catalogue':
+            _statusMessage = 'Recherche lancée : interrogation du catalogue…';
+            _progress = null;
+          case 'plant':
+            _statusMessage =
+                'Récupération de la fiche ${search.completed + 1} '
+                'sur ${search.total}…';
+            _progress = search.total == 0
+                ? null
+                : 0.1 + 0.8 * search.completed / search.total;
+          case 'scraping':
+            _statusMessage =
+                'Fiches traitées : ${search.completed} sur ${search.total}.';
+            _progress = search.total == 0
+                ? null
+                : 0.1 + 0.8 * search.completed / search.total;
+          default:
+            _statusMessage = 'Recherche lancée par l’API…';
+            _progress = null;
+        }
+      }
+    });
   }
 
   @override
@@ -441,13 +499,13 @@ class _OnlineSearchPromptState extends State<_OnlineSearchPrompt> {
               ),
               const SizedBox(height: 16),
               Text(
-                'Recherche en ligne...',
+                _statusMessage,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 6),
               Text(
-                'Écoulé : ${_elapsed.inSeconds} s / environ '
-                '${_estimatedDuration.inSeconds} s (hors réseau)',
+                'Écoulé : ${_elapsed.inSeconds} s / estimation '
+                '${_estimatedDuration.inSeconds} s, hors temps réseau.',
                 textAlign: TextAlign.center,
               ),
             ] else ...[

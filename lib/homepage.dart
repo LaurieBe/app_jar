@@ -1,219 +1,232 @@
 import 'dart:developer';
-// /!\ unsupported by web app
+
 import 'package:app_jar/area.dart';
+import 'package:app_jar/database_helper.dart';
 import 'package:app_jar/model.dart';
 import 'package:app_jar/plantlistpage.dart';
-import 'package:app_jar/database_helper.dart';
+import 'package:app_jar/widgets/collection_summary_card.dart';
+import 'package:app_jar/widgets/home_action_card.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
+
   static final Future<PackageInfo> _packageInfo = PackageInfo.fromPlatform();
 
-  final filePicked = null;
-  final fieldsDyn = null;
-
-  //récupérer la liste de plantes à partir de la base SQLite
-
   @override
-  Widget build(BuildContext context) {
-    log('Build screen');
+  State<HomePage> createState() => _HomePageState();
+}
 
-    return Consumer<AppModel>(builder: (context, model, child) {
-      final textTheme = Theme.of(context).textTheme;
+class _HomePageState extends State<HomePage> {
+  int _selectedIndex = 0;
 
-      //fonction de chargement depuis SQLite
-      void loadFromDatabase() async {
-        log('Chargement depuis SQLite...');
-        try {
-          final plants = await DatabaseHelper().loadPlantsFromDB();
-          if (plants.isNotEmpty) {
-            model.plantList = plants;
-            model.notify();
-            log('${plants.length} plantes chargées');
-            const snackBar = SnackBar(
-              content: Text('Plantes chargées depuis la base de données !'),
-            );
-            // ignore: use_build_context_synchronously
-            ScaffoldMessenger.of(context).showSnackBar(snackBar);
-          } else {
-            log('Aucune plante trouvée en base');
-          }
-        } catch (e) {
-          log('Erreur chargement SQLite : $e');
-        }
-      }
+  Future<void> _reloadPlants(BuildContext context, AppModel model) async {
+    try {
+      final plants = await DatabaseHelper().loadPlantsFromDB();
+      if (!context.mounted) return;
 
-      //vérifier si la liste de plante est présente
-      if (model.plantList.isNotEmpty) {
-        log('Plant list ok ! first row : ');
-        log(model.plantList[0].name);
-        log(model.plantList[0].hardiness ?? 'no hardiness');
-      } else {
-        log('Chargement des plantes depuis la base de données');
-        loadFromDatabase();
-      }
-
-      return Scaffold(
-        appBar: AppBar(
-          title: const Text("Lil'garden"),
-          actions: <Widget>[
-            IconButton(
-              tooltip: 'Recharger',
-              onPressed: loadFromDatabase,
-              icon: const Icon(Icons.refresh),
-            ),
-          ],
-        ),
-        body: SafeArea(
-          child: Column(
-            children: [
-              Expanded(
-                child: ListView(
-                  children: [
-                    ListTile(
-                      title: Text(
-                        'Bonjour !',
-                        style: textTheme.headlineLarge,
-                      ),
-                      subtitle: Text(
-                        'Que souhaitez-vous explorer ?',
-                        style: textTheme.bodyLarge,
-                      ),
-                    ),
-                    _CollectionSummary(count: model.plantList.length),
-                    ListTile(
-                      title: Text(
-                        'Explorer',
-                        style: textTheme.titleLarge,
-                      ),
-                    ),
-                    GridView.count(
-                      crossAxisCount: 2,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      children: [
-                        _HomeActionCard(
-                          title: 'Plantes',
-                          subtitle: 'Parcourir votre collection',
-                          icon: Icons.local_florist_outlined,
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => PlantListPage(
-                                  plantList: model.plantList,
-                                  onPlantSaved: (plant) {
-                                    final alreadyLoaded =
-                                        model.plantList.any((existing) {
-                                      return existing.sourceUrl ==
-                                          plant.sourceUrl;
-                                    });
-                                    if (!alreadyLoaded) {
-                                      model.plantList.add(plant);
-                                      model.notify();
-                                    }
-                                  },
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                        _HomeActionCard(
-                          title: 'Zones',
-                          subtitle: 'Voir les plantes par espace',
-                          icon: Icons.map_outlined,
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => MyAreaPage(
-                                  plantList: model.plantList,
-                                  index: 1,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              Center(
-                child: FutureBuilder<PackageInfo>(
-                  future: _packageInfo,
-                  builder: (context, snapshot) {
-                    if (snapshot.hasError) {
-                      return Text(
-                        'Version indisponible',
-                        style: textTheme.labelSmall,
-                      );
-                    }
-                    if (!snapshot.hasData) {
-                      return const SizedBox.shrink();
-                    }
-
-                    final packageInfo = snapshot.data!;
-                    return Text(
-                      'v${packageInfo.version}+${packageInfo.buildNumber}',
-                      style: textTheme.labelSmall,
-                    );
-                  },
-                ),
-              ),
-            ],
+      model.replacePlants(plants);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            plants.isEmpty
+                ? 'Aucune plante trouvée dans la base de données.'
+                : '${plants.length} plantes chargées depuis la base de données.',
           ),
         ),
       );
-    });
+    } catch (error, stackTrace) {
+      log(
+        'Erreur lors du rechargement des plantes.',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Impossible de recharger les plantes.')),
+      );
+    }
   }
-}
-
-class _CollectionSummary extends StatelessWidget {
-  const _CollectionSummary({required this.count});
-
-  final int count;
 
   @override
   Widget build(BuildContext context) {
-    return Card.filled(
-      child: ListTile(
-        leading: const Icon(Icons.eco_outlined),
-        title: const Text('Votre collection'),
-        subtitle: Text('$count plantes disponibles'),
-      ),
+    return Consumer<AppModel>(
+      builder: (context, model, child) {
+        final colors = Theme.of(context).colorScheme;
+        final pages = [
+          _HomeContent(
+            count: model.plantList.length,
+            onReload: () => _reloadPlants(context, model),
+            onOpenPlants: () => setState(() => _selectedIndex = 1),
+            onOpenZones: () => setState(() => _selectedIndex = 2),
+            packageInfo: HomePage._packageInfo,
+          ),
+          PlantListPage(
+            plantList: model.plantList,
+            onPlantSaved: model.addPlant,
+            showBackButton: false,
+          ),
+          MyAreaPage(plantList: model.plantList),
+        ];
+
+        return PopScope<Object?>(
+          canPop: _selectedIndex == 0,
+          onPopInvokedWithResult: (didPop, result) {
+            if (!didPop && _selectedIndex != 0) {
+              setState(() {
+                _selectedIndex = 0;
+              });
+            }
+          },
+          child: Scaffold(
+            body: IndexedStack(index: _selectedIndex, children: pages),
+            bottomNavigationBar: NavigationBar(
+              selectedIndex: _selectedIndex,
+              onDestinationSelected: (index) {
+                setState(() {
+                  _selectedIndex = index;
+                });
+              },
+              backgroundColor: colors.surfaceContainerLowest,
+              indicatorColor: colors.primaryContainer,
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home),
+                  label: 'Accueil',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.eco_outlined),
+                  selectedIcon: Icon(Icons.eco),
+                  label: 'Plantes',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.grid_view_outlined),
+                  selectedIcon: Icon(Icons.grid_view_rounded),
+                  label: 'Zones',
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
 
-class _HomeActionCard extends StatelessWidget {
-  const _HomeActionCard({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.onTap,
+class _HomeContent extends StatelessWidget {
+  const _HomeContent({
+    required this.count,
+    required this.onReload,
+    required this.onOpenPlants,
+    required this.onOpenZones,
+    required this.packageInfo,
   });
 
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final VoidCallback onTap;
+  final int count;
+  final VoidCallback onReload;
+  final VoidCallback onOpenPlants;
+  final VoidCallback onOpenZones;
+  final Future<PackageInfo> packageInfo;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return ColoredBox(
+      color: colors.surface,
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
           children: [
-            Icon(icon),
-            Text(title),
-            Text(subtitle),
-            const Icon(Icons.arrow_forward_rounded),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "Lil'garden",
+                        style: textTheme.labelLarge?.copyWith(
+                          color: colors.primary,
+                          letterSpacing: 1.1,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text('Bonjour !', style: textTheme.headlineLarge),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Que souhaitez-vous explorer ?',
+                        style: textTheme.bodyLarge,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  tooltip: 'Recharger',
+                  onPressed: onReload,
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            CollectionSummaryCard(
+              title: 'Votre collection',
+              description: '$count plantes disponibles',
+              icon: Icons.eco_outlined,
+            ),
+            const SizedBox(height: 24),
+            Text('Explorer', style: textTheme.titleLarge),
+            const SizedBox(height: 12),
+            GridView.count(
+              crossAxisCount: 2,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              mainAxisExtent: 140,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                HomeActionCard(
+                  title: 'Plantes',
+                  subtitle: 'Parcourir votre collection',
+                  icon: Icons.eco_outlined,
+                  onTap: onOpenPlants,
+                ),
+                HomeActionCard(
+                  title: 'Zones',
+                  subtitle: 'Voir les plantes par espace',
+                  icon: Icons.grid_view_outlined,
+                  onTap: onOpenZones,
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Center(
+              child: FutureBuilder<PackageInfo>(
+                future: packageInfo,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Text(
+                      'Version indisponible',
+                      style: textTheme.labelSmall,
+                    );
+                  }
+                  if (!snapshot.hasData) return const SizedBox.shrink();
+
+                  final info = snapshot.data!;
+                  return Text(
+                    'v${info.version}+${info.buildNumber}',
+                    style: textTheme.labelSmall,
+                  );
+                },
+              ),
+            ),
           ],
         ),
       ),

@@ -16,6 +16,7 @@ Dépendances :
 import requests
 from bs4 import BeautifulSoup
 import pandas as pd
+from collections.abc import Callable
 import sqlite3
 import time
 import re
@@ -278,20 +279,32 @@ def sauvegarder_en_base(df: pd.DataFrame, db_path: str):
 # PROGRAMME PRINCIPAL
 # ─────────────────────────────────────────────
 
-def scraper_recherche(search_text: str, limit: int | None = None) -> list[dict]:
+def scraper_recherche(
+    search_text: str,
+    limit: int | None = None,
+    progress_callback: Callable[[str, int, int], None] | None = None,
+) -> list[dict]:
     search_text = search_text.strip()
     if not search_text:
         raise ValueError("Le texte de recherche ne peut pas être vide.")
 
+    if progress_callback:
+        progress_callback("catalogue", 0, 0)
     urls = get_urls_from_search(search_text)
     if limit is not None:
         urls = urls[:limit]
 
     resultats = []
+    if progress_callback:
+        progress_callback("scraping", 0, len(urls))
     for i, url in enumerate(urls):
+        if progress_callback:
+            progress_callback("plant", i, len(urls))
         donnees = scraper_fiche(url)
         if donnees:
             resultats.append(donnees)
+        if progress_callback:
+            progress_callback("scraping", i + 1, len(urls))
 
         if i < len(urls) - 1:
             print(f"  [PAUSE] {DELAI_ENTRE_REQUETES}s...")

@@ -37,65 +37,64 @@ class DatabaseHelper {
       log('Base de données non trouvée, copie depuis assets...');
       try {
         await Directory(dirname(path)).create(recursive: true);
-        // Copier depuis assets en utilisant rootBundle
         final data = await rootBundle.load('assets/plantes.db');
         await File(path).writeAsBytes(data.buffer.asUint8List());
-      } catch (e) {
-        log('Erreur copie base : $e');
+      } catch (error, stackTrace) {
+        log(
+          'Erreur lors de la copie de la base SQLite depuis les assets.',
+          error: error,
+          stackTrace: stackTrace,
+        );
+        rethrow;
       }
     }
 
-    return await openDatabase(path);
+    return openDatabase(path);
   }
 
-  /// Charger toutes les plantes depuis la base SQLite
   Future<List<Plant>> loadPlantsFromDB() async {
-    try {
-      final db = await database;
-      final List<Map<String, dynamic>> maps = await db.query('plantes');
+    final db = await database;
+    final List<Map<String, dynamic>> maps = await db.query('plantes');
 
-      List<Plant> plants = [];
-      for (var map in maps) {
-        plants.add(Plant(
-          name: map['nom_complet'] ?? '',
-          scientificName: map['nom_latin'],
-          sourceUrl: map['url'],
-          size: _parseDouble(map['hauteur']),
-          heightDescription: map['hauteur'],
-          width: map['largeur'],
-          growth: map['croissance'],
-          exposure: map['exposition'],
-          soil: map['type_sol'],
-          ph: map['ph_sol'],
-          watering: map['humidite_sol'],
-          hardiness: map['rusticite'],
-          floweringPeriod: map['periode_floraison'],
-          inflorescenceType: map['type_inflorescence'],
-          persistence: map['persistance_feuillage'],
-          foliageColor: map['couleur_feuillage'],
-          plantingPeriod: map['periode_plantation'],
-          pruning: map['taille'],
-          pruningDescription: map['desc_taille'],
-          pruningPeriod: map['periode_taille'],
-          area: null, // À adapter
-          color: map['couleur_fleur'],
-          flowerBegin: null, // À adapter
-          flowerEnd: null, // À adapter
-          fruitBegin: null, // À adapter
-          fruitEnd: null, // À adapter
-          leavesBegin: null, // À adapter
-          leavesEnd: null, // À adapter
-          leavesDescription: map['feuillage'], // À adapter
-          wish: null, // À adapter
-          comment: map['description'],
-        ));
-      }
-      log('${plants.length} plantes chargées depuis SQLite');
-      return plants;
-    } catch (e) {
-      log('Erreur lecture SQLite : $e');
-      return [];
+    final plants = <Plant>[];
+    for (final map in maps) {
+      plants.add(Plant(
+        name: map['nom_complet'] ?? '',
+        scientificName: map['nom_latin'],
+        sourceUrl: map['url'],
+        size: _parseDouble(map['hauteur']),
+        heightDescription: map['hauteur'],
+        width: map['largeur'],
+        growth: map['croissance'],
+        exposure: map['exposition'],
+        soil: map['type_sol'],
+        ph: map['ph_sol'],
+        watering: map['humidite_sol'],
+        hardiness: map['rusticite'],
+        floweringPeriod: map['periode_floraison'],
+        inflorescenceType: map['type_inflorescence'],
+        persistence: map['persistance_feuillage'],
+        foliageColor: map['couleur_feuillage'],
+        plantingPeriod: map['periode_plantation'],
+        pruning: map['taille'],
+        pruningDescription: map['desc_taille'],
+        pruningPeriod: map['periode_taille'],
+        area: null,
+        color: map['couleur_fleur'],
+        flowerBegin: null,
+        flowerEnd: null,
+        fruitBegin: null,
+        fruitEnd: null,
+        leavesBegin: null,
+        leavesEnd: null,
+        leavesDescription: map['feuillage'],
+        wish: null,
+        comment: map['description'],
+      ));
     }
+
+    log('${plants.length} plantes chargées depuis SQLite');
+    return plants;
   }
 
   Future<bool> savePlant(Plant plant) async {

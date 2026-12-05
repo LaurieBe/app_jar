@@ -6,13 +6,18 @@ import 'package:app_jar/plant.dart';
 import 'package:http/http.dart' as http;
 
 class PlantScraperApi {
-  PlantScraperApi({http.Client? client}) : _client = client ?? http.Client();
+  PlantScraperApi({http.Client? client, Uri? baseUri})
+    : _client = client ?? http.Client(),
+      _baseUri = baseUri ?? Uri.parse(_configuredBaseUrl);
 
-  static const _host = '10.0.2.2';
-  static const _port = 8765;
-  static const _timeout = Duration(seconds: 100);
+  static const _configuredBaseUrl = String.fromEnvironment(
+    'PLANT_SCRAPER_BASE_URL',
+    defaultValue: 'http://10.0.2.2:8765',
+  );
+  static const _timeout = Duration(seconds: 8);
 
   final http.Client _client;
+  final Uri _baseUri;
 
   Future<Duration> estimateSearchDuration() async {
     final response = await _get(_uri('/search/estimate'));
@@ -26,11 +31,34 @@ class PlantScraperApi {
     return Duration(seconds: body['estimated_seconds'] as int);
   }
 
-  Future<List<Plant>> search(String query) async {
-    final response = await _get(
-      _uri('/search', {'q': query.trim()}),
+  Future<PlantScraperSearchStatus> startSearch(String query) async {
+    final response = await _request(
+      () => _client.post(_uri('/search', {'q': query.trim()})),
+      expectedStatusCode: 202,
+      timeoutMessage:
+          'Aucune confirmation de l’API après 8 secondes. Vérifie '
+          'que le serveur est démarré et que le téléphone et le PC sont sur '
+          'le même réseau.',
     );
-    final body = jsonDecode(response.body);
+    return _parseSearchStatus(response.body);
+  }
+
+  Future<PlantScraperSearchStatus> getSearchStatus(String searchId) async {
+    final response = await _get(
+      _uri('/search/${Uri.encodeComponent(searchId)}'),
+      timeoutMessage:
+          'La recherche a été acceptée, mais son statut ne peut '
+          'plus être récupéré. Vérifie la connexion au serveur.',
+    );
+    return _parseSearchStatus(response.body);
+  }
+
+  Future<List<Plant>> search(String query) async {
+    final response = await _get(_uri('/search', {'q': query.trim()}));
+    return _parsePlants(jsonDecode(response.body));
+  }
+
+  List<Plant> _parsePlants(dynamic body) {
     if (body is! List) {
       throw const FormatException('La réponse du scraper doit être une liste.');
     }
@@ -71,25 +99,85 @@ class PlantScraperApi {
     }).toList();
   }
 
-  Future<http.Response> _get(Uri uri) async {
-    late final http.Response response;
-    try {
-      response = await _client.get(uri).timeout(_timeout);
-    } on TimeoutException {
-      throw const PlantScraperApiException(
-        'Le scraper ne répond pas. Vérifie que le serveur local est démarré.',
-      );
-    } on SocketException {
-      throw const PlantScraperApiException(
-        'API du scraper inaccessible. Lance `python scrapper/api.py` sur le PC.',
-      );
-    } on http.ClientException {
-      throw const PlantScraperApiException(
-        'API du scraper inaccessible. Lance `python scrapper/api.py` sur le PC.',
+  PlantScraperSearchStatus _parseSearchStatus(String responseBody) {
+    final body = jsonDecode(responseBody);
+    if (body is! Map<String, dynamic>) {
+      throw const FormatException('Le statut de recherche est invalide.');
+    }
+
+    final searchId = body['search_id'];
+    final status = body['status'];
+    final phase = body['phase'];
+    final completed = body['completed'];
+    final total = body['total'];
+    final estimatedSeconds = body['estimated_seconds'];
+    if (searchId is! String ||
+        status is! String ||
+        phase is! String ||
+        completed is! int ||
+        total is! int ||
+        estimatedSeconds is! int ||
+        estimatedSeconds <= 0 ||
+        !const {'queued', 'running', 'completed', 'failed'}.contains(status)) {
+      throw const FormatException('Le statut de recherche est incomplet.');
+    }
+
+    final rawResults = body['results'];
+    final results = status == 'completed' ? _parsePlants(rawResults) : null;
+    final error = body['error'];
+    if (status == 'failed' && error is! String) {
+      throw const FormatException(
+        'Le message d’échec de la recherche est absent.',
       );
     }
 
-    if (response.statusCode != 200) {
+    return PlantScraperSearchStatus(
+      searchId: searchId,
+      status: status,
+      phase: phase,
+      completed: completed,
+      total: total,
+      estimatedDuration: Duration(seconds: estimatedSeconds),
+      results: results,
+      error: error is String ? error : null,
+    );
+  }
+
+  Future<http.Response> _get(Uri uri, {String? timeoutMessage}) async {
+    return _request(
+      () => _client.get(uri),
+      expectedStatusCode: 200,
+      timeoutMessage: timeoutMessage,
+    );
+  }
+
+  Future<http.Response> _request(
+    Future<http.Response> Function() send, {
+    required int expectedStatusCode,
+    String? timeoutMessage,
+  }) async {
+    late final http.Response response;
+    try {
+      response = await send().timeout(_timeout);
+    } on TimeoutException {
+      throw PlantScraperApiException(
+        timeoutMessage ??
+            'Aucune réponse de l’API après 8 secondes. Vérifie que le serveur '
+                'est démarré et que le téléphone et le PC sont sur le même réseau.',
+      );
+    } on SocketException {
+      throw const PlantScraperApiException(
+        'API du scraper inaccessible. Vérifie son adresse, le réseau local et '
+        'que `python scrapper/api.py` est démarré sur le PC.',
+      );
+    } on http.ClientException {
+      throw const PlantScraperApiException(
+        'API du scraper inaccessible. Vérifie son adresse, le réseau local et '
+        'que `python scrapper/api.py` est démarré sur le PC.',
+      );
+    }
+
+    if (response.statusCode != expectedStatusCode) {
       var message = 'Le scraper a répondu avec le code ${response.statusCode}.';
       try {
         final body = jsonDecode(response.body);
@@ -105,13 +193,7 @@ class PlantScraperApi {
   }
 
   Uri _uri(String path, [Map<String, String>? queryParameters]) {
-    return Uri(
-      scheme: 'http',
-      host: _host,
-      port: _port,
-      path: path,
-      queryParameters: queryParameters,
-    );
+    return _baseUri.replace(path: path, queryParameters: queryParameters);
   }
 
   void close() {
@@ -129,6 +211,30 @@ class PlantScraperApi {
         ? null
         : double.tryParse(match.group(0)!.replaceAll(',', '.'));
   }
+}
+
+class PlantScraperSearchStatus {
+  const PlantScraperSearchStatus({
+    required this.searchId,
+    required this.status,
+    required this.phase,
+    required this.completed,
+    required this.total,
+    required this.estimatedDuration,
+    this.results,
+    this.error,
+  });
+
+  final String searchId;
+  final String status;
+  final String phase;
+  final int completed;
+  final int total;
+  final Duration estimatedDuration;
+  final List<Plant>? results;
+  final String? error;
+
+  bool get isInProgress => status == 'queued' || status == 'running';
 }
 
 class PlantScraperApiException implements Exception {
