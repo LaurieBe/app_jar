@@ -1,6 +1,7 @@
 import 'package:app_jar/plant.dart';
 import 'package:app_jar/plantpage.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -16,8 +17,11 @@ void main() {
       name: 'Rosier',
       scientificName: 'Rosa',
       size: 1.2,
-      width: '1 m',
+      heightDescription: '1,2 m',
+      width: '0,75 m',
       growth: 'Modérée',
+      hardiness: "Jusqu'à -18°C (zone USDA 7a)",
+      floweringPeriod: 'Juin à Août',
       area: 'Terrasse',
       type: 'Arbuste',
       comment: 'Une plante adaptée au jardin.',
@@ -37,17 +41,104 @@ void main() {
       ),
     );
 
-    expect(find.text('Mes plantes'), findsOneWidget);
+    expect(find.text('Mes plantes'), findsNothing);
+    expect(find.byTooltip('Retour'), findsOneWidget);
+    expect(find.byKey(const ValueKey('plant-page-title')), findsOneWidget);
     expect(find.text('Rosier'), findsOneWidget);
     expect(find.text('Rosa'), findsOneWidget);
+    expect(find.text('Nom scientifique'), findsOneWidget);
+    expect(
+      find.ancestor(of: find.text('Rosa'), matching: find.byType(Card)),
+      findsOneWidget,
+    );
     expect(find.text('Terrasse'), findsOneWidget);
-    expect(find.text('Hauteur'), findsOneWidget);
-    expect(find.text('Largeur'), findsOneWidget);
-    expect(find.text('Croissance'), findsOneWidget);
+    expect(find.text('Taille'), findsOneWidget);
+    expect(find.text('1,2 m x 75 cm'), findsOneWidget);
+    expect(find.text('Croissance'), findsNothing);
+    expect(find.text('Rusticité'), findsOneWidget);
+    expect(find.text('-18°C'), findsOneWidget);
+    expect(find.text('Exposition'), findsOneWidget);
+    expect(find.text('Soleil'), findsOneWidget);
+    expect(find.text('Période de floraison'), findsOneWidget);
+    expect(find.text('Juin à Août'), findsOneWidget);
+    final metricRects = [
+      tester.getRect(find.byKey(const ValueKey('plant-metric-Taille'))),
+      tester.getRect(find.byKey(const ValueKey('plant-metric-Rusticité'))),
+      tester.getRect(find.byKey(const ValueKey('plant-metric-Exposition'))),
+    ];
+    expect(metricRects.map((rect) => rect.height).toSet(), hasLength(1));
+    final metricLabelTops = [
+      tester.getTopLeft(find.text('Taille')).dy,
+      tester.getTopLeft(find.text('Rusticité')).dy,
+      tester.getTopLeft(find.text('Exposition')).dy,
+    ];
+    expect(metricLabelTops.toSet(), hasLength(1));
+    final floweringHeader = find.byKey(
+      const ValueKey('flowering-period-header'),
+    );
+    expect(
+      find.descendant(
+        of: floweringHeader,
+        matching: find.text('Période de floraison'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: floweringHeader, matching: find.text('Juin à Août')),
+      findsOneWidget,
+    );
+    final june = find.byKey(const ValueKey('flowering-month-6'));
+    final september = find.byKey(const ValueKey('flowering-month-9'));
+    final colors = Theme.of(tester.element(june)).colorScheme;
+    expect(
+      (tester.widget<Container>(june).decoration! as BoxDecoration).color,
+      colors.primary,
+    );
+    expect(
+      (tester.widget<Container>(september).decoration! as BoxDecoration).color,
+      colors.surfaceContainerHigh,
+    );
     expect(find.text('Description'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     final viewport = tester.getRect(find.byType(CustomScrollView));
     expect(viewport.bottom, 776);
+  });
+
+  testWidgets('plant title expands in the header and collapses on scroll', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const plantName =
+        'Acer palmatum dissectum Viridis Japanese maple with finely cut foliage';
+    final plant = Plant(
+      name: plantName,
+      comment: List.filled(30, 'A long description of this maple').join(' '),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: MyPlantPage(plantList: [plant], index: 0)),
+    );
+
+    final header = find.byKey(const ValueKey('plant-title-header'));
+    final title = find.byKey(const ValueKey('plant-page-title'));
+    expect(tester.getSize(header).height, greaterThan(kToolbarHeight));
+    expect(tester.widget<Text>(title).maxLines, greaterThan(1));
+    expect(
+      tester.renderObject<RenderParagraph>(title).didExceedMaxLines,
+      isFalse,
+    );
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -1000));
+    await tester.pumpAndSettle();
+
+    expect(tester.getSize(header).height, kToolbarHeight);
+    expect(tester.widget<Text>(title).maxLines, 1);
+    expect(find.byTooltip('Retour'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

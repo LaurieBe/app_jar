@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'plant.dart';
+import 'plant_periods.dart';
 import 'widgets/plant_thumbnail.dart';
 
 class MyPlantPage extends StatelessWidget {
@@ -11,27 +14,12 @@ class MyPlantPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
     return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        backgroundColor: colors.surface,
-        elevation: 0,
-        leadingWidth: 150,
-        scrolledUnderElevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: TextButton.icon(
-          onPressed: () => Navigator.of(context).pop(),
-          icon: const Icon(Icons.arrow_back),
-          label: const Text('Mes plantes'),
-          style: TextButton.styleFrom(
-            alignment: Alignment.centerLeft,
-            padding: const EdgeInsets.only(left: 12),
-          ),
-        ),
+      body: MyPlantCaracteristics(
+        plantList: plantList,
+        index: index,
+        showTitleHeader: true,
       ),
-      body: MyPlantCaracteristics(plantList: plantList, index: index),
     );
   }
 }
@@ -41,10 +29,12 @@ class MyPlantCaracteristics extends StatelessWidget {
     super.key,
     required this.plantList,
     required this.index,
+    this.showTitleHeader = false,
   });
 
   final List<Plant> plantList;
   final int index;
+  final bool showTitleHeader;
 
   @override
   Widget build(BuildContext context) {
@@ -57,17 +47,39 @@ class MyPlantCaracteristics extends StatelessWidget {
     final comment = _clean(plant.comment);
     final type = _clean(plant.type);
     final height = _clean(plant.sizeLabel);
-    final width = _clean(plant.width);
-    final growth = _clean(plant.growth);
+    final width = _formatDimension(plant.width);
+    final hardiness = _formatHardinessTemperature(plant.hardiness);
+    final exposure = _clean(plant.exposure);
+    final floweringPeriod = _clean(plant.floweringPeriod);
+    final floweringMonths = floweringMonthsForPeriod(floweringPeriod);
+    final flowerDates = [
+      _clean(plant.flowerBegin),
+      _clean(plant.flowerEnd),
+    ].whereType<String>().join(' à ');
+    final timelineMonths = floweringMonths.isNotEmpty
+        ? floweringMonths
+        : floweringMonthsForPeriod(flowerDates);
+    final timelineLabel = floweringMonths.isNotEmpty
+        ? floweringPeriod
+        : _clean(flowerDates);
 
     final metrics = <_PlantMetric>[
-      if (height != null) _PlantMetric('Hauteur', height),
-      if (width != null) _PlantMetric('Largeur', width),
-      if (growth != null) _PlantMetric('Croissance', growth),
+      if (height != null || width != null)
+        _PlantMetric('Taille', '${height ?? '—'} x ${width ?? '—'}'),
+      if (hardiness != null) _PlantMetric('Rusticité', hardiness),
+      if (exposure != null) _PlantMetric('Exposition', exposure),
     ];
 
     final sections = <Widget?>[
       _buildSection(context, 'Description', [
+        if (scientificName != null)
+          _PlantInfoRow(
+            label: 'Nom scientifique',
+            value: scientificName,
+            valueStyle: theme.textTheme.bodyMedium?.copyWith(
+              fontStyle: FontStyle.italic,
+            ),
+          ),
         if (type != null) _PlantInfoRow(label: 'Type', value: type),
         if (comment != null)
           Padding(
@@ -79,8 +91,7 @@ class MyPlantCaracteristics extends StatelessWidget {
         context,
         'Conditions de culture',
         _buildRows([
-          _PlantField('Exposition', plant.exposure),
-          _PlantField('Rusticité', plant.hardiness),
+          if (hardiness == null) _PlantField('Rusticité', plant.hardiness),
           _PlantField('Type de sol', plant.soil),
           _PlantField('pH du sol', plant.ph),
           _PlantField('Arrosage', plant.watering),
@@ -94,7 +105,8 @@ class MyPlantCaracteristics extends StatelessWidget {
           _PlantField('Persistance', plant.persistence),
           _PlantField('Couleur du feuillage', plant.foliageColor),
           _PlantField('Couleur des fleurs', plant.color),
-          _PlantField('Période de floraison', plant.floweringPeriod),
+          if (timelineMonths.isEmpty)
+            _PlantField('Période de floraison', plant.floweringPeriod),
           _PlantField('Début de floraison', plant.flowerBegin),
           _PlantField('Fin de floraison', plant.flowerEnd),
           _PlantField('Type d’inflorescence', plant.inflorescenceType),
@@ -126,33 +138,16 @@ class MyPlantCaracteristics extends StatelessWidget {
     ];
 
     return SafeArea(
-      top: false,
+      top: showTitleHeader,
       bottom: true,
       child: CustomScrollView(
         slivers: [
+          if (showTitleHeader) _buildTitleHeader(context, plant.name),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
                 if (imageUrl != null) PlantThumbnail(imageUrl: imageUrl),
-                Text(
-                  plant.name,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    color: colors.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (scientificName != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      scientificName,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colors.onSurfaceVariant,
-                        fontStyle: FontStyle.italic,
-                      ),
-                    ),
-                  ),
                 if (area != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 10, bottom: 20),
@@ -179,14 +174,25 @@ class MyPlantCaracteristics extends StatelessWidget {
                   const SizedBox(height: 20),
                 if (metrics.isNotEmpty)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 24),
-                    child: Row(
-                      children: [
-                        for (var i = 0; i < metrics.length; i++) ...[
-                          if (i > 0) const SizedBox(width: 8),
-                          Expanded(child: _MetricCard(metric: metrics[i])),
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var i = 0; i < metrics.length; i++) ...[
+                            if (i > 0) const SizedBox(width: 8),
+                            Expanded(child: _MetricCard(metric: metrics[i])),
+                          ],
                         ],
-                      ],
+                      ),
+                    ),
+                  ),
+                if (timelineMonths.isNotEmpty && timelineLabel != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    child: _FloweringPeriodCard(
+                      period: timelineLabel,
+                      months: timelineMonths,
                     ),
                   ),
                 for (final section in sections)
@@ -195,6 +201,63 @@ class MyPlantCaracteristics extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  SliverPersistentHeader _buildTitleHeader(BuildContext context, String title) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final mediaQuery = MediaQuery.of(context);
+    final expandedStyle = theme.textTheme.headlineSmall?.copyWith(
+      color: colors.primary,
+      fontWeight: FontWeight.w600,
+    );
+    final collapsedStyle = theme.textTheme.titleLarge?.copyWith(
+      color: colors.primary,
+      fontWeight: FontWeight.w600,
+    );
+    final effectiveExpandedStyle =
+        expandedStyle ?? const TextStyle(fontSize: 24);
+    final effectiveCollapsedStyle = collapsedStyle ?? effectiveExpandedStyle;
+    final titleWidth = math
+        .max(
+          1.0,
+          mediaQuery.size.width -
+              mediaQuery.padding.horizontal -
+              kToolbarHeight -
+              16,
+        )
+        .toDouble();
+    final textPainter = TextPainter(
+      text: TextSpan(text: title, style: effectiveExpandedStyle),
+      textDirection: Directionality.of(context),
+      textScaler: mediaQuery.textScaler,
+    )..layout(maxWidth: titleWidth);
+    final linePainter = TextPainter(
+      text: TextSpan(text: 'Ag', style: effectiveExpandedStyle),
+      textDirection: Directionality.of(context),
+      textScaler: mediaQuery.textScaler,
+    )..layout();
+    final lineHeight = linePainter.height;
+    final lineCount = math
+        .max(1, textPainter.computeLineMetrics().length)
+        .toInt();
+    final expandedHeight = math
+        .max(kToolbarHeight, textPainter.height + 16)
+        .toDouble();
+
+    return SliverPersistentHeader(
+      pinned: true,
+      delegate: _PlantTitleHeaderDelegate(
+        title: title,
+        onBack: () => Navigator.of(context).pop(),
+        backgroundColor: colors.surface,
+        expandedStyle: effectiveExpandedStyle,
+        collapsedStyle: effectiveCollapsedStyle,
+        expandedHeight: expandedHeight,
+        titleLineHeight: lineHeight,
+        titleLineCount: lineCount,
       ),
     );
   }
@@ -254,6 +317,103 @@ class MyPlantCaracteristics extends StatelessWidget {
   }
 }
 
+class _PlantTitleHeaderDelegate extends SliverPersistentHeaderDelegate {
+  const _PlantTitleHeaderDelegate({
+    required this.title,
+    required this.onBack,
+    required this.backgroundColor,
+    required this.expandedStyle,
+    required this.collapsedStyle,
+    required this.expandedHeight,
+    required this.titleLineHeight,
+    required this.titleLineCount,
+  });
+
+  final String title;
+  final VoidCallback onBack;
+  final Color backgroundColor;
+  final TextStyle expandedStyle;
+  final TextStyle collapsedStyle;
+  final double expandedHeight;
+  final double titleLineHeight;
+  final int titleLineCount;
+
+  @override
+  double get minExtent => kToolbarHeight;
+
+  @override
+  double get maxExtent => expandedHeight;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    final collapseRange = maxExtent - minExtent;
+    final collapseProgress = collapseRange == 0
+        ? 1.0
+        : (shrinkOffset / collapseRange).clamp(0.0, 1.0).toDouble();
+    final currentExtent = (maxExtent - shrinkOffset)
+        .clamp(minExtent, maxExtent)
+        .toDouble();
+    final visibleLineCount = shrinkOffset == 0
+        ? titleLineCount
+        : ((currentExtent - 16) / titleLineHeight)
+              .floor()
+              .clamp(1, titleLineCount)
+              .toInt();
+    final titleStyle =
+        TextStyle.lerp(expandedStyle, collapsedStyle, collapseProgress) ??
+        collapsedStyle;
+
+    return Material(
+      key: const ValueKey('plant-title-header'),
+      color: backgroundColor,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: kToolbarHeight,
+            height: kToolbarHeight,
+            child: IconButton(
+              tooltip: 'Retour',
+              onPressed: onBack,
+              icon: const Icon(Icons.arrow_back),
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(0, 8, 16, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  title,
+                  key: const ValueKey('plant-page-title'),
+                  maxLines: visibleLineCount,
+                  overflow: TextOverflow.ellipsis,
+                  style: titleStyle,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _PlantTitleHeaderDelegate oldDelegate) {
+    return oldDelegate.title != title ||
+        oldDelegate.backgroundColor != backgroundColor ||
+        oldDelegate.expandedStyle != expandedStyle ||
+        oldDelegate.collapsedStyle != collapsedStyle ||
+        oldDelegate.expandedHeight != expandedHeight ||
+        oldDelegate.titleLineHeight != titleLineHeight ||
+        oldDelegate.titleLineCount != titleLineCount;
+  }
+}
+
 class _MetricCard extends StatelessWidget {
   const _MetricCard({required this.metric});
 
@@ -265,6 +425,7 @@ class _MetricCard extends StatelessWidget {
     final colors = theme.colorScheme;
 
     return Container(
+      key: ValueKey('plant-metric-${metric.label}'),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLowest,
@@ -296,11 +457,114 @@ class _MetricCard extends StatelessWidget {
   }
 }
 
+class _FloweringPeriodCard extends StatelessWidget {
+  const _FloweringPeriodCard({required this.period, required this.months});
+
+  final String period;
+  final Set<int> months;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      color: colors.surfaceContainerLowest,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              key: const ValueKey('flowering-period-header'),
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    'Période de floraison',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 2,
+                  child: Text(
+                    period,
+                    textAlign: TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                for (var month = 1; month <= 12; month++)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 1),
+                      child: Semantics(
+                        label:
+                            '${plantMonthShortNames[month - 1]}: '
+                            '${months.contains(month) ? 'floraison' : 'hors floraison'}',
+                        child: Container(
+                          key: ValueKey('flowering-month-$month'),
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: months.contains(month)
+                                ? colors.primary
+                                : colors.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                for (final month in plantMonthShortNames)
+                  Expanded(
+                    child: Text(
+                      month,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                        fontSize: 9,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _PlantInfoRow extends StatelessWidget {
-  const _PlantInfoRow({required this.label, required this.value});
+  const _PlantInfoRow({
+    required this.label,
+    required this.value,
+    this.valueStyle,
+  });
 
   final String label;
   final String value;
+  final TextStyle? valueStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -329,7 +593,7 @@ class _PlantInfoRow extends StatelessWidget {
               textAlign: TextAlign.end,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodyMedium,
+              style: valueStyle ?? theme.textTheme.bodyMedium,
             ),
           ),
         ],
@@ -355,4 +619,72 @@ class _PlantField {
 String? _clean(String? value) {
   final trimmed = value?.trim();
   return trimmed == null || trimmed.isEmpty ? null : trimmed;
+}
+
+String? _formatDimension(String? dimension) {
+  final text = _clean(dimension);
+  if (text == null) return null;
+
+  final matches = RegExp(
+    r'(\d+(?:[,.]\d+)?)\s*(cm|m)?\b',
+    caseSensitive: false,
+  ).allMatches(text).toList();
+  if (matches.isEmpty) return null;
+
+  String? defaultUnit;
+  for (final match in matches) {
+    final unit = match.group(2)?.toLowerCase();
+    if (unit != null) {
+      defaultUnit = unit;
+      break;
+    }
+  }
+  final values = <double>[];
+  for (final match in matches) {
+    final value = double.tryParse(match.group(1)!.replaceAll(',', '.'));
+    if (value == null) continue;
+    final unit = (match.group(2)?.toLowerCase() ?? defaultUnit ?? 'm');
+    values.add(unit == 'cm' ? value / 100 : value);
+  }
+  if (values.isEmpty) return null;
+
+  final minimum = values.reduce(
+    (first, second) => first < second ? first : second,
+  );
+  final maximum = values.reduce(
+    (first, second) => first > second ? first : second,
+  );
+  final useCentimeters = maximum < 1;
+  final unit = useCentimeters ? 'cm' : 'm';
+  final scale = useCentimeters ? 100 : 1;
+  final formattedMinimum = _formatDimensionNumber(minimum * scale);
+  if (minimum == maximum) return '$formattedMinimum $unit';
+  return '$formattedMinimum–${_formatDimensionNumber(maximum * scale)} $unit';
+}
+
+String _formatDimensionNumber(double value) {
+  return value
+      .toStringAsFixed(2)
+      .replaceFirst(RegExp(r'\.?0+$'), '')
+      .replaceAll('.', ',');
+}
+
+String? _formatHardinessTemperature(String? hardiness) {
+  final text = _clean(hardiness);
+  if (text == null) return null;
+
+  final match = RegExp(
+    r'(-?\d+(?:[,.]\d+)?)\s*°?\s*C\b',
+    caseSensitive: false,
+  ).firstMatch(text);
+  final temperature =
+      double.tryParse(match?.group(1)?.replaceAll(',', '.') ?? '') ??
+      double.tryParse(text.replaceAll(',', '.'));
+  if (temperature == null) return null;
+
+  final formatted = temperature
+      .toStringAsFixed(1)
+      .replaceFirst(RegExp(r'\.0$'), '')
+      .replaceAll('.', ',');
+  return '$formatted°C';
 }

@@ -105,7 +105,12 @@ void main() {
       const MaterialApp(
         home: PlantListPage(
           plantList: [
-            Plant(name: 'Rose', scientificName: 'Rosa', exposure: 'Soleil'),
+            Plant(
+              name: 'Rose',
+              scientificName: 'Rosa',
+              exposure: 'Soleil',
+              type: 'Arbuste',
+            ),
           ],
         ),
       ),
@@ -131,7 +136,7 @@ void main() {
     await tester.tap(roseTile);
     await tester.pumpAndSettle();
 
-    expect(find.text('Conditions de culture'), findsOneWidget);
+    expect(find.text('Arbuste'), findsOneWidget);
     expect(focusNode.hasFocus, isFalse);
     expect(tester.testTextInput.isVisible, isFalse);
 

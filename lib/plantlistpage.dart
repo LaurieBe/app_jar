@@ -1,5 +1,6 @@
 import 'package:app_jar/plant.dart';
 import 'package:app_jar/plant_list_view.dart';
+import 'package:app_jar/plant_periods.dart';
 import 'package:app_jar/plant_search.dart';
 import 'package:app_jar/plant_scraper_api.dart';
 import 'package:app_jar/widgets/app_filter_chip.dart';
@@ -27,7 +28,6 @@ class PlantListPage extends StatefulWidget {
 }
 
 class _PlantListPageState extends State<PlantListPage> {
-
   // COMPOSANTS DE LA PAGE //
 
   late List<Plant> _plantList;
@@ -160,7 +160,6 @@ class _PlantListPageState extends State<PlantListPage> {
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-
           //TITRE//
           SliverAppBar(
             expandedHeight: _collapseAppBarForSearch ? kToolbarHeight : 160,
@@ -273,11 +272,9 @@ class _PlantListPageState extends State<PlantListPage> {
     return 'Aucune plante ne correspond aux filtres.';
   }
 
-
   ///////////////////////////////////////////////////////////////////////////
   /////////////////////////// COMPOSANTS DE FILTRAGE ////////////////////////
   ///////////////////////////////////////////////////////////////////////////
-
 
   List<Plant> get _filteredPlantList {
     final filteredPlants = _plantList.where((plant) {
@@ -396,10 +393,10 @@ class _PlantListPageState extends State<PlantListPage> {
     if (_filters.floweringMonths.isEmpty && _filters.floweringSeasons.isEmpty) {
       return true;
     }
-    final plantMonths = _monthsInFloweringPeriod(floweringPeriod);
+    final plantMonths = floweringMonthsForPeriod(floweringPeriod);
     final selectedMonths = <int>{..._filters.floweringMonths};
     for (final season in _filters.floweringSeasons) {
-      selectedMonths.addAll(_monthsBySeason[season]!);
+      selectedMonths.addAll(floweringMonthsForSeason(_seasonWords[season]!));
     }
     return plantMonths.any(selectedMonths.contains);
   }
@@ -503,20 +500,7 @@ const _plantMonthNames = [
   'Décembre',
 ];
 
-const _plantMonthShortNames = [
-  'Jan',
-  'Fév',
-  'Mar',
-  'Avr',
-  'Mai',
-  'Juin',
-  'Juil',
-  'Août',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Déc',
-];
+const _plantMonthShortNames = plantMonthShortNames;
 
 RangeValues _rangeFromSelectedMonths(Set<int> months) {
   if (months.isEmpty) return const RangeValues(1, 12);
@@ -541,38 +525,12 @@ const _seasonLabels = {
   _PlantSeason.autumn: 'Automne',
 };
 
-const _monthsBySeason = {
-  _PlantSeason.winter: {12, 1, 2},
-  _PlantSeason.spring: {3, 4, 5},
-  _PlantSeason.summer: {6, 7, 8},
-  _PlantSeason.autumn: {9, 10, 11},
-};
-
-const _monthNumbers = {
-  'janvier': 1,
-  'fevrier': 2,
-  'mars': 3,
-  'avril': 4,
-  'mai': 5,
-  'juin': 6,
-  'juillet': 7,
-  'aout': 8,
-  'septembre': 9,
-  'octobre': 10,
-  'novembre': 11,
-  'decembre': 12,
-};
-
 const _seasonWords = {
   _PlantSeason.winter: 'hiver',
   _PlantSeason.spring: 'printemps',
   _PlantSeason.summer: 'ete',
   _PlantSeason.autumn: 'automne',
 };
-
-final _monthPattern = RegExp(
-  r'\b(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\b',
-);
 
 class _PlantHeightMeasurement {
   const _PlantHeightMeasurement({
@@ -657,60 +615,14 @@ bool _heightBandMatches(
   }
 }
 
-String _normalizeFrenchText(String text) {
-  return text
-      .toLowerCase()
-      .replaceAll(RegExp('[àáâä]'), 'a')
-      .replaceAll(RegExp('[èéêë]'), 'e')
-      .replaceAll(RegExp('[ìíîï]'), 'i')
-      .replaceAll(RegExp('[òóôö]'), 'o')
-      .replaceAll(RegExp('[ùúûü]'), 'u')
-      .replaceAll('ç', 'c');
-}
-
-Set<int> _monthsInFloweringPeriod(String? floweringPeriod) {
-  if (floweringPeriod == null || floweringPeriod.trim().isEmpty) return {};
-
-  final normalized = _normalizeFrenchText(floweringPeriod);
-  final months = <int>{};
-  final matches = _monthPattern.allMatches(normalized).toList();
-  for (var index = 0; index < matches.length; index++) {
-    final startMatch = matches[index];
-    final startMonth = _monthNumbers[startMatch.group(1)!]!;
-    months.add(startMonth);
-
-    if (index + 1 >= matches.length) continue;
-    final endMatch = matches[index + 1];
-    final separator = normalized.substring(startMatch.end, endMatch.start);
-    if (!RegExp(r'\b(?:a|au|jusqua|jusque)\b|[-–—]').hasMatch(separator)) {
-      continue;
-    }
-
-    final endMonth = _monthNumbers[endMatch.group(1)!]!;
-    var month = startMonth;
-    for (var step = 0; step < 12 && month != endMonth; step++) {
-      month = month % 12 + 1;
-      months.add(month);
-    }
-  }
-
-  for (final season in _plantSeasons) {
-    final seasonWord = _seasonWords[season]!;
-    if (RegExp('\\b$seasonWord\\b').hasMatch(normalized)) {
-      months.addAll(_monthsBySeason[season]!);
-    }
-  }
-  return months;
-}
-
 int? _earliestFloweringMonth(Plant plant) {
-  final months = _monthsInFloweringPeriod(plant.floweringPeriod);
+  final months = floweringMonthsForPeriod(plant.floweringPeriod);
   if (months.isEmpty) return null;
   return months.reduce((first, second) => first < second ? first : second);
 }
 
 int? _latestFloweringMonth(Plant plant) {
-  final months = _monthsInFloweringPeriod(plant.floweringPeriod);
+  final months = floweringMonthsForPeriod(plant.floweringPeriod);
   if (months.isEmpty) return null;
   return months.reduce((first, second) => first > second ? first : second);
 }
