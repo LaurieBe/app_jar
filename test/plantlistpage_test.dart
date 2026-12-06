@@ -67,6 +67,16 @@ void main() {
     await tester.enterText(searchField, 'Rose');
     await tester.pumpAndSettle();
     expect(_visiblePlantNames(tester), ['Rose']);
+    final onlineSearchButton = find.text('Lancer une recherche en ligne');
+    expect(onlineSearchButton, findsOneWidget);
+    final roseTile = find.ancestor(
+      of: find.text('Rose'),
+      matching: find.byType(ListTile),
+    );
+    expect(
+      tester.getTopLeft(onlineSearchButton).dy,
+      greaterThan(tester.getBottomLeft(roseTile).dy),
+    );
 
     await tester.enterText(searchField, 'orchid');
     await tester.testTextInput.receiveAction(TextInputAction.search);

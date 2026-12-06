@@ -7,10 +7,7 @@ import 'package:app_jar/plant_search_results.dart';
 import 'package:flutter/material.dart';
 
 class PlantSearchDelegate extends SearchDelegate<void> {
-  PlantSearchDelegate({
-    required this.plantList,
-    this.onPlantSaved,
-  });
+  PlantSearchDelegate({required this.plantList, this.onPlantSaved});
 
   final List<Plant> plantList;
   final ValueChanged<Plant>? onPlantSaved;
@@ -51,13 +48,6 @@ class PlantSearchDelegate extends SearchDelegate<void> {
 
   Widget _buildSearchContent() {
     final searchText = query.trim();
-    if (searchText.isEmpty) {
-      return PlantListView(
-        plantList: plantList,
-        emptyMessage: 'Aucune plante dans la collection.',
-      );
-    }
-
     final normalizedQuery = searchText.toLowerCase();
     final localResults = plantList.where((plant) {
       return plant.name.toLowerCase().contains(normalizedQuery) ||
@@ -65,29 +55,119 @@ class PlantSearchDelegate extends SearchDelegate<void> {
               false);
     }).toList();
 
-    if (localResults.isNotEmpty) {
-      return PlantListView(
-        plantList: localResults,
-        emptyMessage: 'Aucune plante locale correspondante.',
+    return _PlantSearchContent(
+      key: ValueKey(searchText),
+      query: searchText,
+      plantList: localResults,
+      emptyMessage: searchText.isEmpty
+          ? 'Aucune plante dans la collection.'
+          : 'Aucune plante correspondante dans la liste enregistrée.',
+      onPlantSaved: onPlantSaved,
+    );
+  }
+}
+
+class _PlantSearchContent extends StatefulWidget {
+  const _PlantSearchContent({
+    super.key,
+    required this.query,
+    required this.plantList,
+    required this.emptyMessage,
+    this.onPlantSaved,
+  });
+
+  final String query;
+  final List<Plant> plantList;
+  final String emptyMessage;
+  final ValueChanged<Plant>? onPlantSaved;
+
+  @override
+  State<_PlantSearchContent> createState() => _PlantSearchContentState();
+}
+
+class _PlantSearchContentState extends State<_PlantSearchContent> {
+  bool _showOnlineSearch = false;
+
+  void _openOnlineSearch() {
+    setState(() {
+      _showOnlineSearch = true;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_showOnlineSearch) {
+      return _OnlineSearchPrompt(
+        query: widget.query,
+        onPlantSaved: widget.onPlantSaved,
+        autoStart: true,
       );
     }
 
-    return _OnlineSearchPrompt(
-      key: ValueKey(searchText),
-      query: searchText,
-      onPlantSaved: onPlantSaved,
+    final searchButton = _OnlineSearchButton(
+      onPressed: widget.query.trim().isEmpty ? null : _openOnlineSearch,
+    );
+    if (widget.plantList.isEmpty) {
+      return CustomScrollView(
+        slivers: [
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Column(
+              children: [
+                Expanded(child: Center(child: Text(widget.emptyMessage))),
+                searchButton,
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    return CustomScrollView(
+      slivers: [
+        PlantListSliver(
+          plantList: widget.plantList,
+          emptyMessage: widget.emptyMessage,
+        ),
+        SliverToBoxAdapter(child: searchButton),
+      ],
+    );
+  }
+}
+
+class _OnlineSearchButton extends StatelessWidget {
+  const _OnlineSearchButton({required this.onPressed});
+
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: onPressed,
+            icon: const Icon(Icons.search),
+            label: const Text('Lancer une recherche en ligne'),
+          ),
+        ),
+      ),
     );
   }
 }
 
 class _OnlineSearchPrompt extends StatefulWidget {
   const _OnlineSearchPrompt({
-    super.key,
     required this.query,
+    this.autoStart = false,
     this.onPlantSaved,
   });
 
   final String query;
+  final bool autoStart;
   final ValueChanged<Plant>? onPlantSaved;
 
   @override
@@ -111,6 +191,11 @@ class _OnlineSearchPromptState extends State<_OnlineSearchPrompt> {
   void initState() {
     super.initState();
     _scraperApi = PlantScraperApi();
+    if (widget.autoStart) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _startOnlineSearch();
+      });
+    }
   }
 
   @override
@@ -276,14 +361,12 @@ class _OnlineSearchPromptState extends State<_OnlineSearchPrompt> {
                 textAlign: TextAlign.center,
               ),
             ] else ...[
-              Icon(
-                Icons.travel_explore,
-                size: 48,
-                color: colors.primary,
-              ),
+              Icon(Icons.travel_explore, size: 48, color: colors.primary),
               const SizedBox(height: 16),
               Text(
-                'Aucune plante correspondante dans la liste enregistrée.',
+                widget.autoStart
+                    ? 'Préparation de la recherche en ligne…'
+                    : 'Aucune plante correspondante dans la liste enregistrée.',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
