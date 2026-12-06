@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:app_jar/app_theme.dart';
 import 'package:app_jar/plant.dart';
 import 'package:app_jar/plant_scraper_api.dart';
 import 'package:app_jar/plantlistpage.dart';
@@ -51,6 +52,94 @@ void main() {
       find.byWidgetPredicate((widget) => widget is SplitButton<Object?>),
     );
     expect(sortButton.size, SplitButtonSize.small);
+  });
+
+  testWidgets('plant tiles show photos or a themed plant placeholder', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: const PlantListPage(
+          plantList: [
+            Plant(
+              name: 'Monstera',
+              area: 'Séjour',
+              scientificName: 'Monstera deliciosa',
+              imageUrl: 'https://example.test/monstera.jpg',
+            ),
+            Plant(name: 'Hosta', scientificName: 'Hosta plantaginea'),
+          ],
+        ),
+      ),
+    );
+
+    final photoThumbnail = find.byKey(
+      const ValueKey('plant-list-thumbnail-Monstera'),
+    );
+    expect(
+      find.descendant(of: photoThumbnail, matching: find.byType(Image)),
+      findsOneWidget,
+    );
+
+    final placeholderThumbnail = find.byKey(
+      const ValueKey('plant-list-thumbnail-Hosta'),
+    );
+    final plantIcon = find.descendant(
+      of: placeholderThumbnail,
+      matching: find.byIcon(Icons.eco_outlined),
+    );
+    expect(plantIcon, findsOneWidget);
+    expect(
+      tester.widget<Icon>(plantIcon).color,
+      AppTheme.light.colorScheme.primary,
+    );
+    expect(find.text('Séjour'), findsOneWidget);
+    expect(find.text('Hosta plantaginea'), findsOneWidget);
+  });
+
+  testWidgets('returning from a plant detail does not restore search focus', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: PlantListPage(
+          plantList: [
+            Plant(name: 'Rose', scientificName: 'Rosa', exposure: 'Soleil'),
+          ],
+        ),
+      ),
+    );
+
+    final searchBar = tester.widget<SearchBar>(find.byType(SearchBar));
+    final focusNode = searchBar.focusNode!;
+    final searchField = find.descendant(
+      of: find.byType(SearchBar),
+      matching: find.byType(TextField),
+    );
+    await tester.tap(searchField);
+    await tester.enterText(searchField, 'Rose');
+    await tester.pumpAndSettle();
+
+    expect(focusNode.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
+
+    final roseTile = find.ancestor(
+      of: find.text('Rose'),
+      matching: find.byType(ListTile),
+    );
+    await tester.tap(roseTile);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Conditions de culture'), findsOneWidget);
+    expect(focusNode.hasFocus, isFalse);
+    expect(tester.testTextInput.isVisible, isFalse);
+
+    await tester.tap(find.text('Mes plantes'));
+    await tester.pumpAndSettle();
+
+    expect(focusNode.hasFocus, isFalse);
+    expect(tester.testTextInput.isVisible, isFalse);
   });
 
   testWidgets('search filters inline and opens online search on request', (
@@ -141,7 +230,7 @@ void main() {
     ) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('Recherche en ligne'), findsOneWidget);
     expect(find.text('Orchidée du catalogue'), findsOneWidget);
     expect(find.byType(SearchBar), findsNothing);

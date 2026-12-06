@@ -38,6 +38,7 @@ class PlantOnlineSearchSection extends StatelessWidget {
               onPressed: !hasQuery
                   ? null
                   : () {
+                      FocusManager.instance.primaryFocus?.unfocus();
                       Navigator.of(context).push<void>(
                         MaterialPageRoute<void>(
                           builder: (_) => PlantOnlineSearchPage(

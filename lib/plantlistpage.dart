@@ -432,6 +432,7 @@ class _PlantListPageState extends State<PlantListPage> {
   }
 
   Future<void> _showFilterSheet() async {
+    _searchFocusNode.unfocus();
     final selectedFilters = await showModalBottomSheet<_PlantFilters>(
       context: context,
       isScrollControlled: true,
