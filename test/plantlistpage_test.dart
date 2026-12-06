@@ -1,9 +1,14 @@
+import 'dart:convert';
+
 import 'package:app_jar/plant.dart';
+import 'package:app_jar/plant_scraper_api.dart';
 import 'package:app_jar/plantlistpage.dart';
 import 'package:app_jar/widgets/app_filter_chip.dart';
 import 'package:app_jar/widgets/split_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 void main() {
   testWidgets('plant list app bar floats and stays pinned while scrolling', (
@@ -48,13 +53,39 @@ void main() {
     expect(sortButton.size, SplitButtonSize.small);
   });
 
-  testWidgets('search opens full-screen and filter opens bottom sheet', (
+  testWidgets('search filters inline and opens online search on request', (
     tester,
   ) async {
+    final api = PlantScraperApi(
+      baseUri: Uri.parse('http://127.0.0.1:8765'),
+      client: MockClient((request) async {
+        expect(request.method, 'POST');
+        expect(request.url.path, '/search');
+        expect(request.url.queryParameters['q'], 'orchid');
+        return http.Response(
+          jsonEncode({
+            'search_id': 'search-123',
+            'status': 'completed',
+            'phase': 'completed',
+            'completed': 1,
+            'total': 1,
+            'estimated_seconds': 1,
+            'results': [
+              {'id': 0, 'name': 'Orchidée du catalogue'},
+            ],
+          }),
+          202,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    addTearDown(api.close);
+
     await tester.pumpWidget(
-      const MaterialApp(
+      MaterialApp(
         home: PlantListPage(
-          plantList: [Plant(name: 'Rose', scientificName: 'Rosa')],
+          plantList: const [Plant(name: 'Rose', scientificName: 'Rosa')],
+          scraperApi: api,
         ),
       ),
     );
@@ -66,6 +97,10 @@ void main() {
     );
     await tester.enterText(searchField, 'Rose');
     await tester.pumpAndSettle();
+    expect(
+      tester.widget<SliverAppBar>(find.byType(SliverAppBar)).expandedHeight,
+      kToolbarHeight,
+    );
     expect(_visiblePlantNames(tester), ['Rose']);
     final onlineSearchButton = find.text('Lancer une recherche en ligne');
     expect(onlineSearchButton, findsOneWidget);
@@ -79,18 +114,43 @@ void main() {
     );
 
     await tester.enterText(searchField, 'orchid');
-    await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
-
+    expect(_visiblePlantNames(tester), isEmpty);
     expect(
-      find.text('Aucune plante correspondante dans la liste enregistrée.'),
+      find.text('Aucune plante ne correspond à la recherche.'),
       findsOneWidget,
     );
     expect(find.text('Lancer une recherche en ligne'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
 
-    await tester.tap(find.byTooltip('Retour'));
+    await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
+
+    expect(find.byType(SearchBar), findsOneWidget);
+    expect(find.byTooltip('Retour'), findsNothing);
+    expect(
+      find.text('Aucune plante ne correspond à la recherche.'),
+      findsOneWidget,
+    );
+    expect(find.text('Lancer une recherche en ligne'), findsOneWidget);
+
+    await tester.tap(find.text('Lancer une recherche en ligne'));
+    for (
+      var attempt = 0;
+      attempt < 10 && find.text('Orchidée du catalogue').evaluate().isEmpty;
+      attempt++
+    ) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.pump();
+    expect(find.text('Recherche en ligne'), findsOneWidget);
+    expect(find.text('Orchidée du catalogue'), findsOneWidget);
+    expect(find.byType(SearchBar), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchBar), findsOneWidget);
+
     await tester.tap(find.byTooltip('Filtres'));
     await tester.pumpAndSettle();
 

@@ -1,6 +1,7 @@
 import 'package:app_jar/plant.dart';
 import 'package:app_jar/plant_list_view.dart';
 import 'package:app_jar/plant_search.dart';
+import 'package:app_jar/plant_scraper_api.dart';
 import 'package:app_jar/widgets/app_filter_chip.dart';
 import 'package:app_jar/widgets/app_expansion_tile.dart';
 import 'package:app_jar/widgets/split_button.dart';
@@ -12,11 +13,13 @@ class PlantListPage extends StatefulWidget {
     super.key,
     required this.plantList,
     this.onPlantSaved,
+    this.scraperApi,
     this.showBackButton = true,
   });
 
   final List<Plant> plantList;
   final ValueChanged<Plant>? onPlantSaved;
+  final PlantScraperApi? scraperApi;
   final bool showBackButton;
 
   @override
@@ -30,12 +33,15 @@ class _PlantListPageState extends State<PlantListPage> {
   late List<Plant> _plantList;
   _PlantFilters _filters = const _PlantFilters();
   final TextEditingController _searchController = TextEditingController();
+  late final FocusNode _searchFocusNode;
   String _searchQuery = '';
+  bool _collapseAppBarForSearch = false;
 
   @override
   void initState() {
     super.initState();
     _plantList = List<Plant>.of(widget.plantList);
+    _searchFocusNode = FocusNode()..addListener(_handleSearchFocusChanged);
   }
 
   @override
@@ -48,8 +54,19 @@ class _PlantListPageState extends State<PlantListPage> {
 
   @override
   void dispose() {
+    _searchFocusNode
+      ..removeListener(_handleSearchFocusChanged)
+      ..dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _handleSearchFocusChanged() {
+    if (_searchFocusNode.hasFocus && !_collapseAppBarForSearch) {
+      setState(() {
+        _collapseAppBarForSearch = true;
+      });
+    }
   }
 
   void _handlePlantSaved(Plant plant) {
@@ -58,17 +75,6 @@ class _PlantListPageState extends State<PlantListPage> {
       _plantList.add(plant);
     }
     setState(() {});
-  }
-
-  void _openPlantSearch([String query = '']) {
-    showSearch<void>(
-      context: context,
-      delegate: PlantSearchDelegate(
-        plantList: _plantList,
-        onPlantSaved: _handlePlantSaved,
-      ),
-      query: query,
-    );
   }
 
   void _handleSearchChanged(String query) {
@@ -157,7 +163,7 @@ class _PlantListPageState extends State<PlantListPage> {
 
           //TITRE//
           SliverAppBar(
-            expandedHeight: 160,
+            expandedHeight: _collapseAppBarForSearch ? kToolbarHeight : 160,
             pinned: true,
             flexibleSpace: FlexibleSpaceBar(
               title: Text('Mes plantes', style: textTheme.headlineMedium),
@@ -172,10 +178,10 @@ class _PlantListPageState extends State<PlantListPage> {
               height: 72,
               child: _PlantSearchAndFilterBar(
                 controller: _searchController,
+                focusNode: _searchFocusNode,
                 query: _searchQuery,
                 activeFilterCount: _activeFilterCount,
                 onChanged: _handleSearchChanged,
-                onSubmitted: _openPlantSearch,
                 onClear: _clearSearch,
                 onOpenFilters: _showFilterSheet,
               ),
@@ -234,9 +240,25 @@ class _PlantListPageState extends State<PlantListPage> {
           ),
 
           // LISTE DES PLANTES //
-          PlantListSliver(
-            plantList: visiblePlants,
-            emptyMessage: _emptyMessage,
+          if (visiblePlants.isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(_emptyMessage, textAlign: TextAlign.center),
+              ),
+            )
+          else
+            PlantListSliver(
+              plantList: visiblePlants,
+              emptyMessage: _emptyMessage,
+            ),
+          SliverToBoxAdapter(
+            child: PlantOnlineSearchSection(
+              key: ValueKey(_searchQuery.trim()),
+              query: _searchQuery.trim(),
+              scraperApi: widget.scraperApi,
+              onPlantSaved: _handlePlantSaved,
+            ),
           ),
         ],
       ),
@@ -1086,19 +1108,19 @@ class _PinnedHeaderDelegate extends SliverPersistentHeaderDelegate {
 class _PlantSearchAndFilterBar extends StatelessWidget {
   const _PlantSearchAndFilterBar({
     required this.controller,
+    required this.focusNode,
     required this.query,
     required this.activeFilterCount,
     required this.onChanged,
-    required this.onSubmitted,
     required this.onClear,
     required this.onOpenFilters,
   });
 
   final TextEditingController controller;
+  final FocusNode focusNode;
   final String query;
   final int activeFilterCount;
   final ValueChanged<String> onChanged;
-  final ValueChanged<String> onSubmitted;
   final VoidCallback onClear;
   final VoidCallback onOpenFilters;
 
@@ -1114,6 +1136,7 @@ class _PlantSearchAndFilterBar extends StatelessWidget {
             Expanded(
               child: SearchBar(
                 controller: controller,
+                focusNode: focusNode,
                 hintText: 'Rechercher vos plantes',
                 leading: const Icon(Icons.search),
                 trailing: [
@@ -1125,7 +1148,6 @@ class _PlantSearchAndFilterBar extends StatelessWidget {
                     ),
                 ],
                 onChanged: onChanged,
-                onSubmitted: onSubmitted,
                 textInputAction: TextInputAction.search,
                 backgroundColor: WidgetStatePropertyAll(
                   colors.surfaceContainerLowest,

@@ -10,6 +10,7 @@ class OnlinePlantSearchResults extends StatefulWidget {
     required this.candidates,
     required this.searchId,
     required this.scraperApi,
+    this.embedded = false,
     this.onPlantSaved,
     super.key,
   });
@@ -17,6 +18,7 @@ class OnlinePlantSearchResults extends StatefulWidget {
   final List<PlantScraperCandidate> candidates;
   final String searchId;
   final PlantScraperApi scraperApi;
+  final bool embedded;
   final ValueChanged<Plant>? onPlantSaved;
 
   @override
@@ -155,98 +157,120 @@ class _OnlinePlantSearchResultsState extends State<OnlinePlantSearchResults> {
   @override
   Widget build(BuildContext context) {
     if (widget.candidates.isEmpty) {
-      return const Center(child: Text('Aucun résultat trouvé.'));
+      const emptyState = Center(child: Text('Aucun résultat trouvé.'));
+      return widget.embedded
+          ? const Padding(
+              padding: EdgeInsets.all(24),
+              child: emptyState,
+            )
+          : const Scaffold(body: emptyState);
+    }
+
+    if (widget.embedded) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _buildCandidateList(shrinkWrap: true),
+          if (_selectedIds.isNotEmpty) _buildSaveSelectedButton(),
+        ],
+      );
     }
 
     return Scaffold(
-      body: ListView.separated(
-        itemCount: widget.candidates.length,
-        separatorBuilder: (context, index) => const Divider(height: 1),
-        itemBuilder: (context, index) {
-          final candidate = widget.candidates[index];
-          final isSaved = _savedIds.contains(candidate.id);
-          final error = _errors[candidate.id];
-          return ListTile(
-            leading: Checkbox(
-              value: _selectedIds.contains(candidate.id),
-              onChanged: isSaved || _isSavingSelected
-                  ? null
-                  : (selected) {
-                      setState(() {
-                        if (selected ?? false) {
-                          _selectedIds.add(candidate.id);
-                        } else {
-                          _selectedIds.remove(candidate.id);
-                        }
-                      });
-                    },
-            ),
-            title: Text(candidate.name),
-            subtitle: error == null
-                ? null
-                : Text(
-                    'Échec : $error',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-            trailing: isSaved
-                ? const Icon(Icons.bookmark_added)
-                : IconButton(
-                    tooltip: 'Aperçu de ${candidate.name}',
-                    onPressed: _isSavingSelected
-                        ? null
-                        : () => _openPreview(candidate),
-                    icon: const Icon(Icons.open_in_new),
-                  ),
-            onTap: _isSavingSelected ? null : () => _openPreview(candidate),
-          );
-        },
-      ),
+      body: _buildCandidateList(shrinkWrap: false),
       bottomNavigationBar: _selectedIds.isEmpty
           ? null
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_isSavingSelected) ...[
-                      LinearProgressIndicator(
-                        value: _selectedCount == 0
-                            ? null
-                            : _completedCount / _selectedCount,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Chargement : ${_currentPlantName ?? ''} '
-                        '(${_completedCount + 1}/$_selectedCount)',
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: _isSavingSelected ? null : _saveSelected,
-                        icon: _isSavingSelected
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.download_for_offline_outlined),
-                        label: Text(
-                          'Charger et ajouter ${_selectedIds.length} plante(s)',
-                        ),
-                      ),
-                    ),
-                  ],
+          : _buildSaveSelectedButton(),
+    );
+  }
+
+  Widget _buildCandidateList({required bool shrinkWrap}) {
+    return ListView.separated(
+      shrinkWrap: shrinkWrap,
+      physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
+      itemCount: widget.candidates.length,
+      separatorBuilder: (context, index) => const Divider(height: 1),
+      itemBuilder: (context, index) {
+        final candidate = widget.candidates[index];
+        final isSaved = _savedIds.contains(candidate.id);
+        final error = _errors[candidate.id];
+        return ListTile(
+          leading: Checkbox(
+            value: _selectedIds.contains(candidate.id),
+            onChanged: isSaved || _isSavingSelected
+                ? null
+                : (selected) {
+                    setState(() {
+                      if (selected ?? false) {
+                        _selectedIds.add(candidate.id);
+                      } else {
+                        _selectedIds.remove(candidate.id);
+                      }
+                    });
+                  },
+          ),
+          title: Text(candidate.name),
+          subtitle: error == null
+              ? null
+              : Text(
+                  'Échec : $error',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+          trailing: isSaved
+              ? const Icon(Icons.bookmark_added)
+              : IconButton(
+                  tooltip: 'Aperçu de ${candidate.name}',
+                  onPressed: _isSavingSelected
+                      ? null
+                      : () => _openPreview(candidate),
+                  icon: const Icon(Icons.open_in_new),
+                ),
+          onTap: _isSavingSelected ? null : () => _openPreview(candidate),
+        );
+      },
+    );
+  }
+
+  Widget _buildSaveSelectedButton() {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_isSavingSelected) ...[
+              LinearProgressIndicator(
+                value: _selectedCount == 0
+                    ? null
+                    : _completedCount / _selectedCount,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Chargement : ${_currentPlantName ?? ''} '
+                '(${_completedCount + 1}/$_selectedCount)',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+            ],
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _isSavingSelected ? null : _saveSelected,
+                icon: _isSavingSelected
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.download_for_offline_outlined),
+                label: Text(
+                  'Charger et ajouter ${_selectedIds.length} plante(s)',
                 ),
               ),
             ),
+          ],
+        ),
+      ),
     );
   }
 }

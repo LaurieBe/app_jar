@@ -1,181 +1,82 @@
 import 'dart:async';
 
 import 'package:app_jar/plant.dart';
-import 'package:app_jar/plant_list_view.dart';
 import 'package:app_jar/plant_scraper_api.dart';
 import 'package:app_jar/plant_search_results.dart';
 import 'package:flutter/material.dart';
 
-class PlantSearchDelegate extends SearchDelegate<void> {
-  PlantSearchDelegate({required this.plantList, this.onPlantSaved});
-
-  final List<Plant> plantList;
-  final ValueChanged<Plant>? onPlantSaved;
-
-  @override
-  String get searchFieldLabel => 'Rechercher une plante';
-
-  @override
-  List<Widget> buildActions(BuildContext context) {
-    if (query.isEmpty) return [];
-    return [
-      IconButton(
-        tooltip: 'Effacer',
-        icon: const Icon(Icons.clear),
-        onPressed: () => query = '',
-      ),
-    ];
-  }
-
-  @override
-  Widget buildLeading(BuildContext context) {
-    return IconButton(
-      tooltip: 'Retour',
-      icon: const Icon(Icons.arrow_back),
-      onPressed: () => close(context, null),
-    );
-  }
-
-  @override
-  Widget buildSuggestions(BuildContext context) {
-    return _buildSearchContent();
-  }
-
-  @override
-  Widget buildResults(BuildContext context) {
-    return _buildSearchContent();
-  }
-
-  Widget _buildSearchContent() {
-    final searchText = query.trim();
-    final normalizedQuery = searchText.toLowerCase();
-    final localResults = plantList.where((plant) {
-      return plant.name.toLowerCase().contains(normalizedQuery) ||
-          (plant.scientificName?.toLowerCase().contains(normalizedQuery) ??
-              false);
-    }).toList();
-
-    return _PlantSearchContent(
-      key: ValueKey(searchText),
-      query: searchText,
-      plantList: localResults,
-      emptyMessage: searchText.isEmpty
-          ? 'Aucune plante dans la collection.'
-          : 'Aucune plante correspondante dans la liste enregistrée.',
-      onPlantSaved: onPlantSaved,
-    );
-  }
-}
-
-class _PlantSearchContent extends StatefulWidget {
-  const _PlantSearchContent({
-    super.key,
+class PlantOnlineSearchSection extends StatelessWidget {
+  const PlantOnlineSearchSection({
     required this.query,
-    required this.plantList,
-    required this.emptyMessage,
     this.onPlantSaved,
+    this.scraperApi,
+    super.key,
   });
 
   final String query;
-  final List<Plant> plantList;
-  final String emptyMessage;
   final ValueChanged<Plant>? onPlantSaved;
-
-  @override
-  State<_PlantSearchContent> createState() => _PlantSearchContentState();
-}
-
-class _PlantSearchContentState extends State<_PlantSearchContent> {
-  bool _showOnlineSearch = false;
-
-  void _openOnlineSearch() {
-    setState(() {
-      _showOnlineSearch = true;
-    });
-  }
+  final PlantScraperApi? scraperApi;
 
   @override
   Widget build(BuildContext context) {
-    if (_showOnlineSearch) {
-      return _OnlineSearchPrompt(
-        query: widget.query,
-        onPlantSaved: widget.onPlantSaved,
-        autoStart: true,
-      );
-    }
-
-    final searchButton = _OnlineSearchButton(
-      onPressed: widget.query.trim().isEmpty ? null : _openOnlineSearch,
-    );
-    if (widget.plantList.isEmpty) {
-      return CustomScrollView(
-        slivers: [
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: Column(
-              children: [
-                Expanded(child: Center(child: Text(widget.emptyMessage))),
-                searchButton,
-              ],
+    final hasQuery = query.trim().isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (!hasQuery)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Text(
+                'Saisissez un nom pour lancer une recherche en ligne.',
+              ),
+            ),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: !hasQuery
+                  ? null
+                  : () {
+                      Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(
+                          builder: (_) => PlantOnlineSearchPage(
+                            query: query.trim(),
+                            onPlantSaved: onPlantSaved,
+                            scraperApi: scraperApi,
+                          ),
+                        ),
+                      );
+                    },
+              icon: const Icon(Icons.search),
+              label: const Text('Lancer une recherche en ligne'),
             ),
           ),
         ],
-      );
-    }
-
-    return CustomScrollView(
-      slivers: [
-        PlantListSliver(
-          plantList: widget.plantList,
-          emptyMessage: widget.emptyMessage,
-        ),
-        SliverToBoxAdapter(child: searchButton),
-      ],
-    );
-  }
-}
-
-class _OnlineSearchButton extends StatelessWidget {
-  const _OnlineSearchButton({required this.onPressed});
-
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: onPressed,
-            icon: const Icon(Icons.search),
-            label: const Text('Lancer une recherche en ligne'),
-          ),
-        ),
       ),
     );
   }
 }
 
-class _OnlineSearchPrompt extends StatefulWidget {
-  const _OnlineSearchPrompt({
+class PlantOnlineSearchPage extends StatefulWidget {
+  const PlantOnlineSearchPage({
     required this.query,
-    this.autoStart = false,
     this.onPlantSaved,
+    this.scraperApi,
+    super.key,
   });
 
   final String query;
-  final bool autoStart;
   final ValueChanged<Plant>? onPlantSaved;
+  final PlantScraperApi? scraperApi;
 
   @override
-  State<_OnlineSearchPrompt> createState() => _OnlineSearchPromptState();
+  State<PlantOnlineSearchPage> createState() => _PlantOnlineSearchPageState();
 }
 
-class _OnlineSearchPromptState extends State<_OnlineSearchPrompt> {
+class _PlantOnlineSearchPageState extends State<PlantOnlineSearchPage> {
   late final PlantScraperApi _scraperApi;
+  late final bool _ownsScraperApi;
   Timer? _progressTimer;
   DateTime? _startedAt;
   Duration _estimatedDuration = const Duration(seconds: 5);
@@ -183,51 +84,51 @@ class _OnlineSearchPromptState extends State<_OnlineSearchPrompt> {
   List<PlantScraperCandidate>? _results;
   String? _searchId;
   String? _error;
-  String _statusMessage = 'Préparation de la recherche…';
+  String _statusMessage = 'Envoi de la recherche à l’API…';
   double? _progress;
   bool _isLoading = false;
 
   @override
   void initState() {
     super.initState();
-    _scraperApi = PlantScraperApi();
-    if (widget.autoStart) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _startOnlineSearch();
-      });
-    }
+    _ownsScraperApi = widget.scraperApi == null;
+    _scraperApi = widget.scraperApi ?? PlantScraperApi();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _startOnlineSearch();
+    });
   }
 
   @override
   void dispose() {
     _progressTimer?.cancel();
-    _scraperApi.close();
+    if (_ownsScraperApi) _scraperApi.close();
     super.dispose();
   }
 
   Future<void> _startOnlineSearch() async {
-    if (_isLoading) return;
+    final query = widget.query.trim();
+    if (_isLoading || query.isEmpty) return;
 
     setState(() {
       _isLoading = true;
       _error = null;
       _results = null;
+      _searchId = null;
       _elapsed = Duration.zero;
       _progress = null;
       _statusMessage = 'Envoi de la recherche à l’API…';
       _startedAt = DateTime.now();
     });
 
-    _progressTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
+    _progressTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || _startedAt == null) return;
-      final elapsed = DateTime.now().difference(_startedAt!);
       setState(() {
-        _elapsed = elapsed;
+        _elapsed = DateTime.now().difference(_startedAt!);
       });
     });
 
     try {
-      var search = await _scraperApi.startSearch(widget.query);
+      var search = await _scraperApi.startSearch(query);
       if (!mounted) return;
       setState(() {
         _estimatedDuration = search.estimatedDuration;
@@ -261,12 +162,12 @@ class _OnlineSearchPromptState extends State<_OnlineSearchPrompt> {
     } on PlantScraperApiException catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString();
+        _error = error.message;
       });
     } on FormatException catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString();
+        _error = error.message;
       });
     } finally {
       _progressTimer?.cancel();
@@ -319,78 +220,79 @@ class _OnlineSearchPromptState extends State<_OnlineSearchPrompt> {
 
   @override
   Widget build(BuildContext context) {
-    if (_results != null && _searchId != null) {
-      return OnlinePlantSearchResults(
-        candidates: _results!,
-        searchId: _searchId!,
-        scraperApi: _scraperApi,
-        onPlantSaved: widget.onPlantSaved,
-      );
-    }
-
+    final query = widget.query.trim();
+    final hasResults = _results != null && _searchId != null;
     final colors = Theme.of(context).colorScheme;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (_isLoading) ...[
-              Image.asset(
-                'assets/gardening.gif',
-                width: 150,
-                height: 150,
-                fit: BoxFit.contain,
-                gaplessPlayback: true,
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: 220,
-                child: LinearProgressIndicator(value: _progress),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                _statusMessage,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Écoulé : ${_elapsed.inSeconds} s / estimation '
-                '${_estimatedDuration.inSeconds} s. Les fiches détaillées '
-                'seront chargées à votre demande.',
-                textAlign: TextAlign.center,
-              ),
-            ] else ...[
-              Icon(Icons.travel_explore, size: 48, color: colors.primary),
-              const SizedBox(height: 16),
-              Text(
-                widget.autoStart
-                    ? 'Préparation de la recherche en ligne…'
-                    : 'Aucune plante correspondante dans la liste enregistrée.',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Recherche en ligne')),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_isLoading) ...[
+                Image.asset(
+                  'assets/gardening.gif',
+                  width: 96,
+                  height: 96,
+                  fit: BoxFit.contain,
+                  gaplessPlayback: true,
+                ),
+                const SizedBox(height: 8),
+                LinearProgressIndicator(value: _progress),
+                const SizedBox(height: 8),
+                Text(_statusMessage, textAlign: TextAlign.center),
+                Text(
+                  'Écoulé : ${_elapsed.inSeconds} s / estimation '
+                  '${_estimatedDuration.inSeconds} s.',
+                  textAlign: TextAlign.center,
+                ),
+              ],
               if (_error != null) ...[
-                const SizedBox(height: 12),
                 Text(
                   _error!,
                   textAlign: TextAlign.center,
                   style: TextStyle(color: colors.error),
                 ),
+                const SizedBox(height: 8),
               ],
-              const SizedBox(height: 20),
-              FilledButton.icon(
-                onPressed: _startOnlineSearch,
-                icon: const Icon(Icons.search),
-                label: Text(
-                  _error == null
-                      ? 'Lancer une recherche en ligne'
-                      : 'Réessayer la recherche en ligne',
+              if (hasResults)
+                OnlinePlantSearchResults(
+                  candidates: _results!,
+                  searchId: _searchId!,
+                  scraperApi: _scraperApi,
+                  onPlantSaved: widget.onPlantSaved,
+                  embedded: true,
+                ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: _isLoading || query.isEmpty
+                      ? null
+                      : _startOnlineSearch,
+                  icon: _isLoading
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.search),
+                  label: Text(
+                    _isLoading
+                        ? 'Recherche en ligne…'
+                        : _error != null
+                        ? 'Réessayer la recherche en ligne'
+                        : hasResults
+                        ? 'Nouvelle recherche en ligne'
+                        : 'Lancer une recherche en ligne',
+                  ),
                 ),
               ),
             ],
-          ],
+          ),
         ),
       ),
     );
