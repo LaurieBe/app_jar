@@ -4,6 +4,7 @@
 
 import 'package:app_jar/plant.dart';
 import 'package:app_jar/widgets/characteristic_card.dart';
+import 'package:app_jar/widgets/plant_thumbnail.dart';
 import 'package:flutter/material.dart';
 
 class MyPlantPage extends StatelessWidget {
@@ -82,34 +83,7 @@ class MyPlantCaracteristics extends StatelessWidget {
         sliver: SliverList(
           delegate: SliverChildListDelegate(<Widget>[
             if (imageUrl != null && imageUrl.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: 220,
-                    child: Image.network(
-                      imageUrl,
-                      key: const ValueKey('plant-thumbnail'),
-                      fit: BoxFit.cover,
-                      cacheWidth: 720,
-                      filterQuality: FilterQuality.low,
-                      loadingBuilder: (context, child, loadingProgress) {
-                        if (loadingProgress == null) return child;
-                        return const Center(
-                          child: CircularProgressIndicator(),
-                        );
-                      },
-                      errorBuilder: (context, error, stackTrace) {
-                        return const Center(
-                          child: Icon(Icons.image_not_supported_outlined),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-              ),
+              PlantThumbnail(imageUrl: imageUrl),
             scientificName == ""
               ? const SizedBox(
                   height: 0,

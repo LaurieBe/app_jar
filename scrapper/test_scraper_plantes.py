@@ -1,7 +1,8 @@
+import sqlite3
 import unittest
 from unittest.mock import Mock, patch
 
-from scraper_plantes import rechercher_candidats
+from scraper_plantes import initialiser_base, rechercher_candidats, scraper_fiche
 
 
 class SearchCandidateTests(unittest.TestCase):
@@ -38,6 +39,83 @@ class SearchCandidateTests(unittest.TestCase):
                 }
             ],
         )
+
+
+class PlantImageTests(unittest.TestCase):
+    def test_adds_image_column_to_existing_catalogue_database(self):
+        connection = sqlite3.connect(":memory:")
+        connection.execute("CREATE TABLE plantes (id INTEGER PRIMARY KEY)")
+
+        initialiser_base(connection)
+
+        columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(plantes)")
+        }
+        self.assertIn("image_url", columns)
+        connection.close()
+
+    def test_prefers_a_small_srcset_variant(self):
+        response = Mock()
+        response.text = """
+            <html>
+              <body>
+                <img itemprop="image"
+                     src="/images/magnolia-large.jpg"
+                     srcset="/images/magnolia-small.jpg 320w,
+                             /images/magnolia-medium.jpg 720w,
+                             /images/magnolia-large.jpg 1440w">
+              </body>
+            </html>
+        """
+
+        with patch("scraper_plantes.requests.get", return_value=response):
+            plant = scraper_fiche(
+                "https://www.promessedefleurs.com/magnolia.html",
+            )
+
+        self.assertEqual(
+            plant["image_url"],
+            "https://www.promessedefleurs.com/images/magnolia-medium.jpg",
+        )
+
+    def test_extracts_secure_open_graph_image_url(self):
+        response = Mock()
+        response.text = """
+            <html>
+              <head>
+                <meta property="og:image" content="/images/magnolia-thumb.jpg">
+              </head>
+              <body><h1>Magnolia étoilé</h1></body>
+            </html>
+        """
+
+        with patch("scraper_plantes.requests.get", return_value=response):
+            plant = scraper_fiche(
+                "https://www.promessedefleurs.com/magnolia.html",
+            )
+
+        self.assertEqual(
+            plant["image_url"],
+            "https://www.promessedefleurs.com/images/magnolia-thumb.jpg",
+        )
+
+    def test_ignores_non_https_image_urls(self):
+        response = Mock()
+        response.text = """
+            <html>
+              <head>
+                <meta property="og:image" content="http://images.test/plant.jpg">
+              </head>
+              <body><h1>Magnolia étoilé</h1></body>
+            </html>
+        """
+
+        with patch("scraper_plantes.requests.get", return_value=response):
+            plant = scraper_fiche(
+                "https://www.promessedefleurs.com/magnolia.html",
+            )
+
+        self.assertIsNone(plant["image_url"])
 
 
 if __name__ == "__main__":

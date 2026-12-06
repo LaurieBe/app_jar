@@ -32,7 +32,7 @@ Par défaut, le service écoute uniquement sur l’ordinateur local et Flutter u
 ## Utiliser un téléphone physique
 
 1. Connecter le téléphone et le PC au même réseau Wi-Fi.
-2. Dans PowerShell, depuis la racine du projet, démarrer l’API en écoutant sur le réseau local :
+2. Dans VS Code, démarrer la configuration de débogage `api_scraper_plantes` (elle écoute sur le réseau local). Ou, dans PowerShell depuis la racine du projet :
 
    ```powershell
    $env:SCRAPER_API_HOST = '0.0.0.0'

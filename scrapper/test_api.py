@@ -105,6 +105,8 @@ class ScraperApiTests(unittest.TestCase):
         plant = {
             "url": "https://www.promessedefleurs.com/magnolia.html",
             "nom_complet": "Magnolia étoilé",
+            "image_url":
+                "https://www.promessedefleurs.com/images/magnolia-thumb.jpg",
         }
         with patch.object(api, "scraper_fiche", return_value=plant) as scrape:
             status_code, details = self._request_json(

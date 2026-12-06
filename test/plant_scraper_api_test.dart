@@ -133,6 +133,8 @@ void main() {
         return http.Response(
           jsonEncode({
             'url': 'https://www.promessedefleurs.com/magnolia.html',
+            'image_url':
+                'https://www.promessedefleurs.com/images/magnolia-thumb.jpg',
             'nom_complet': 'Magnolia étoilé',
             'nom_latin': 'Magnolia stellata',
           }),
@@ -147,6 +149,10 @@ void main() {
 
     expect(plant.name, 'Magnolia étoilé');
     expect(plant.sourceUrl, 'https://www.promessedefleurs.com/magnolia.html');
+    expect(
+      plant.imageUrl,
+      'https://www.promessedefleurs.com/images/magnolia-thumb.jpg',
+    );
   });
 
   test('search sends the query and maps scraper results to plants', () async {

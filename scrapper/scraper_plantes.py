@@ -58,11 +58,34 @@ def get_urls_from_search(search_text: str) -> list[str]:
     return [item["url"] for item in _get_product_suggestions(search_text)]
 
 
+def _select_srcset_image(srcset: str) -> str | None:
+    candidates = []
+    for source in srcset.split(","):
+        parts = source.strip().split()
+        if len(parts) < 2:
+            continue
+        width = re.fullmatch(r"(\d+)w", parts[1])
+        if width:
+            candidates.append((int(width.group(1)), parts[0]))
+
+    if not candidates:
+        return None
+
+    small_candidates = [item for item in candidates if item[0] <= 720]
+    if small_candidates:
+        return max(small_candidates, key=lambda item: item[0])[1]
+    return min(candidates, key=lambda item: item[0])[1]
+
+
 def _extract_image_url(soup: BeautifulSoup, page_url: str) -> str | None:
     image = soup.find("img", attrs={"itemprop": "image"})
     image_url = None
     if image:
-        image_url = image.get("data-src") or image.get("src")
+        image_url = (
+            _select_srcset_image(image.get("data-srcset") or image.get("srcset"))
+            or image.get("data-src")
+            or image.get("src")
+        )
 
     if not image_url:
         for attributes in (

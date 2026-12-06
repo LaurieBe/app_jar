@@ -13,7 +13,10 @@
             "type": "debugpy",
             "request": "launch",
             "program": "${workspaceFolder}/scrapper/api.py",
-            "console": "integratedTerminal"
+            "console": "integratedTerminal",
+            "env": {
+                "SCRAPER_API_HOST": "0.0.0.0"
+            }
         }
     ]
 }
