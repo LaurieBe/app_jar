@@ -1,0 +1,53 @@
+@startuml
+title Architecture de l'application Lil'garden
+left to right direction
+skinparam componentStyle rectangle
+
+actor "Utilisateur" as User
+
+package "Application Flutter" {
+  component "Écrans Flutter\nAccueil / recherche" as UI
+  component "PlantScraperApi\nClient HTTP" as Client
+  component "OnlinePlantSearchResults\nAperçu et sélection" as Results
+  component "AppModel\nProvider" as Model
+  component "DatabaseHelper" as DbHelper
+  database "SQLite locale\nplantes.db" as SQLite
+  artifact "assets/plantes.db\nBase initiale" as SeedDb
+}
+
+package "Service Python local\nscrapper/api.py :8765" {
+  component "API HTTP\n/search, /search/{id}" as Api
+  component "Recherche catalogue\nrechercher_candidats()" as Search
+  component "Scraping de fiche\nscraper_fiche()" as Scrape
+  component "SEARCHES\nÉtat des recherches en mémoire" as SearchState
+}
+
+cloud "Catalogue web\nPromesse de Fleurs" as Catalog
+
+User --> UI : recherche / consulte
+UI --> Client : startSearch(query)
+Client --> Api : POST /search?q=...\nPuis GET /search/{id}
+Api --> SearchState : crée et met à jour\nle statut
+Api --> Search : recherche asynchrone
+Search --> Catalog : suggestions du catalogue
+Api --> Client : statut et candidats
+Client --> Results : candidats
+
+Results --> Client : loadPlantDetails(id, index)
+Client --> Api : GET /search/{id}/plants/{index}
+Api --> Scrape : charge la fiche du candidat
+Scrape --> Catalog : GET de la page plante
+Api --> Client : fiche plante JSON
+Results --> DbHelper : savePlant(plant)
+DbHelper --> SQLite : INSERT / lecture
+SQLite --> Model : plantes chargées
+Model --> UI : état de la collection
+
+SeedDb ..> SQLite : copie au premier lancement
+UI --> DbHelper : chargement initial
+
+note bottom of Api
+  Les résultats de recherche sont temporaires
+  et conservés en mémoire par le serveur.
+end note
+@enduml

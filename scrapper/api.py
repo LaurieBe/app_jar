@@ -13,7 +13,7 @@ import requests
 from scraper_plantes import rechercher_candidats, scraper_fiche, scraper_recherche
 
 HOST = os.environ.get("SCRAPER_API_HOST", "127.0.0.1")
-PORT = 8765
+PORT = int(os.environ.get("SCRAPER_API_PORT", 8765))
 MAX_RESULTS = 5
 LOGGER = logging.getLogger(__name__)
 SEARCHES = {}

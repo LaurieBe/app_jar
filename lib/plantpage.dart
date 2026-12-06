@@ -46,6 +46,7 @@ class MyPlantCaracteristics extends StatelessWidget {
     String scientificName = plantList[index].scientificName ?? "";
     String type = plantList[index].type ?? "";
     final sizeAsText = plantList[index].sizeLabel ?? "";
+    final imageUrl = plantList[index].imageUrl;
     String exposure = plantList[index].exposure ?? "";
     String hardiness = plantList[index].hardiness ?? "";
     String ph = plantList[index].ph ?? "";
@@ -80,6 +81,35 @@ class MyPlantCaracteristics extends StatelessWidget {
         padding: const EdgeInsets.all(20.0),
         sliver: SliverList(
           delegate: SliverChildListDelegate(<Widget>[
+            if (imageUrl != null && imageUrl.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 220,
+                    child: Image.network(
+                      imageUrl,
+                      key: const ValueKey('plant-thumbnail'),
+                      fit: BoxFit.cover,
+                      cacheWidth: 720,
+                      filterQuality: FilterQuality.low,
+                      loadingBuilder: (context, child, loadingProgress) {
+                        if (loadingProgress == null) return child;
+                        return const Center(
+                          child: CircularProgressIndicator(),
+                        );
+                      },
+                      errorBuilder: (context, error, stackTrace) {
+                        return const Center(
+                          child: Icon(Icons.image_not_supported_outlined),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
             scientificName == ""
               ? const SizedBox(
                   height: 0,

@@ -3,24 +3,23 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:app_jar/plant.dart';
+import 'package:app_jar/plant_scraper_settings.dart';
 import 'package:http/http.dart' as http;
 
 class PlantScraperApi {
   PlantScraperApi({http.Client? client, Uri? baseUri})
     : _client = client ?? http.Client(),
-      _baseUri = baseUri ?? Uri.parse(_configuredBaseUrl);
+      _baseUri = baseUri == null
+          ? PlantScraperSettings.loadBaseUri()
+          : Future<Uri>.value(baseUri);
 
-  static const _configuredBaseUrl = String.fromEnvironment(
-    'PLANT_SCRAPER_BASE_URL',
-    defaultValue: 'http://10.0.2.2:8765',
-  );
   static const _timeout = Duration(seconds: 8);
 
   final http.Client _client;
-  final Uri _baseUri;
+  final Future<Uri> _baseUri;
 
   Future<Duration> estimateSearchDuration() async {
-    final response = await _get(_uri('/search/estimate'));
+    final response = await _get(await _uri('/search/estimate'));
     final body = jsonDecode(response.body);
     if (body is! Map<String, dynamic> ||
         body['estimated_seconds'] is! int ||
@@ -33,7 +32,9 @@ class PlantScraperApi {
 
   Future<PlantScraperSearchStatus> startSearch(String query) async {
     final response = await _request(
-      () => _client.post(_uri('/search', {'q': query.trim()})),
+      () async => _client.post(
+        await _uri('/search', {'q': query.trim()}),
+      ),
       expectedStatusCode: 202,
       timeoutMessage:
           'Aucune confirmation de l’API après 8 secondes. Vérifie '
@@ -45,7 +46,7 @@ class PlantScraperApi {
 
   Future<PlantScraperSearchStatus> getSearchStatus(String searchId) async {
     final response = await _get(
-      _uri('/search/${Uri.encodeComponent(searchId)}'),
+      await _uri('/search/${Uri.encodeComponent(searchId)}'),
       timeoutMessage:
           'La recherche a été acceptée, mais son statut ne peut '
           'plus être récupéré. Vérifie la connexion au serveur.',
@@ -55,7 +56,7 @@ class PlantScraperApi {
 
   Future<Plant> loadPlantDetails(String searchId, int candidateId) async {
     final response = await _get(
-      _uri(
+      await _uri(
         '/search/${Uri.encodeComponent(searchId)}/plants/$candidateId',
       ),
     );
@@ -63,7 +64,9 @@ class PlantScraperApi {
   }
 
   Future<List<Plant>> search(String query) async {
-    final response = await _get(_uri('/search', {'q': query.trim()}));
+    final response = await _get(
+      await _uri('/search', {'q': query.trim()}),
+    );
     return _parsePlants(jsonDecode(response.body));
   }
 
@@ -107,6 +110,7 @@ class PlantScraperApi {
         name: name,
         scientificName: _asText(record['nom_latin']),
         sourceUrl: _asText(record['url']),
+        imageUrl: _asText(record['image_url']),
         size: _parseHeight(record['hauteur']),
         heightDescription: _asText(record['hauteur']),
         width: _asText(record['largeur']),
@@ -223,8 +227,11 @@ class PlantScraperApi {
     return response;
   }
 
-  Uri _uri(String path, [Map<String, String>? queryParameters]) {
-    return _baseUri.replace(path: path, queryParameters: queryParameters);
+  Future<Uri> _uri(String path, [Map<String, String>? queryParameters]) async {
+    return (await _baseUri).replace(
+      path: path,
+      queryParameters: queryParameters,
+    );
   }
 
   void close() {

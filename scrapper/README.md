@@ -2,6 +2,9 @@
 
 L’application Android appelle ce petit serveur local; elle ne lance pas Python elle-même.
 
+Le diagramme des composants et des échanges est disponible dans
+[architecture.puml](architecture.puml).
+
 1. Installer les dépendances Python du scraper :
 
    ```powershell
@@ -17,7 +20,7 @@ L’application Android appelle ce petit serveur local; elle ne lance pas Python
 
 4. Laisser le serveur actif et lancer l’application sur l’émulateur Android. La recherche en ligne affiche d’abord jusqu’à cinq noms du catalogue. Les fiches détaillées ne sont chargées que pour les plantes ouvertes en aperçu ou sélectionnées pour être ajoutées à la collection.
 
-Par défaut, le service écoute uniquement sur l’ordinateur local et Flutter utilise `10.0.2.2`, l’adresse de l’émulateur Android pour joindre le PC hôte.
+Par défaut, le service écoute uniquement sur l’ordinateur local et Flutter utilise `10.0.2.2`, l’adresse de l’émulateur Android pour joindre le PC hôte. L’adresse de l’API utilisée par l’application peut être modifiée dans **Administration** depuis l’accueil; ce réglage est conservé sur l’appareil. `PLANT_SCRAPER_BASE_URL` passé avec `--dart-define` fournit la valeur par défaut si aucun réglage n’a encore été enregistré.
 
 ## Suivre une recherche
 
@@ -37,7 +40,7 @@ Par défaut, le service écoute uniquement sur l’ordinateur local et Flutter u
    ```
 
 3. Récupérer l’adresse IPv4 locale du PC avec `ipconfig`, puis autoriser le port TCP `8765` dans le pare-feu Windows uniquement sur le réseau privé utilisé.
-4. Dans les arguments de lancement Flutter, indiquer l’adresse du PC :
+4. Dans l’application, ouvrir **Administration** depuis l’accueil et saisir l’adresse du PC dans `PLANT_SCRAPER_BASE_URL` (par exemple `http://192.168.1.20:8765`). Elle peut aussi être configurée au lancement Flutter :
 
    ```text
    --dart-define=PLANT_SCRAPER_BASE_URL=http://192.168.1.20:8765

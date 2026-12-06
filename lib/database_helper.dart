@@ -40,7 +40,9 @@ class DatabaseHelper {
         await databaseFactory.writeDatabaseBytes(path, bytes);
       }
 
-      return openDatabase(path);
+      final db = await openDatabase(path);
+      await _ensureImageUrlColumn(db);
+      return db;
     }
 
     // Chemin de la base de données
@@ -67,7 +69,16 @@ class DatabaseHelper {
       }
     }
 
-    return openDatabase(path);
+    final db = await openDatabase(path);
+    await _ensureImageUrlColumn(db);
+    return db;
+  }
+
+  Future<void> _ensureImageUrlColumn(Database db) async {
+    final columns = await db.rawQuery('PRAGMA table_info(plantes)');
+    if (!columns.any((column) => column['name'] == 'image_url')) {
+      await db.execute('ALTER TABLE plantes ADD COLUMN image_url TEXT');
+    }
   }
 
   Future<List<Plant>> loadPlantsFromDB() async {
@@ -81,6 +92,7 @@ class DatabaseHelper {
           name: map['nom_complet'] ?? '',
           scientificName: map['nom_latin'],
           sourceUrl: map['url'],
+          imageUrl: map['image_url'],
           size: _parseDouble(map['hauteur']),
           heightDescription: map['hauteur'],
           width: map['largeur'],
@@ -126,6 +138,7 @@ class DatabaseHelper {
     final db = await database;
     final id = await db.insert('plantes', {
       'url': url,
+      'image_url': plant.imageUrl,
       'nom_complet': plant.name,
       'nom_latin': plant.scientificName,
       'hauteur': plant.heightDescription ?? plant.size?.toString(),

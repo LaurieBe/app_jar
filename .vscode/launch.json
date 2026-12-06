@@ -7,6 +7,13 @@
             "request": "launch",
             "program": "${workspaceFolder}/scrapper/scraper_plantes.py",
             "console": "integratedTerminal"
+        },
+        {
+            "name": "api_scraper_plantes",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/scrapper/api.py",
+            "console": "integratedTerminal"
         }
     ]
 }

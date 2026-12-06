@@ -22,7 +22,7 @@ import sqlite3
 import time
 import re
 import os
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 from config import SEARCH_BASE_URL, HEADERS, DELAI_ENTRE_REQUETES, DB_PATH, SEARCH_TEXT
 
 # ─────────────────────────────────────────────
@@ -56,6 +56,33 @@ def _get_product_suggestions(search_text: str) -> list[dict]:
 
 def get_urls_from_search(search_text: str) -> list[str]:
     return [item["url"] for item in _get_product_suggestions(search_text)]
+
+
+def _extract_image_url(soup: BeautifulSoup, page_url: str) -> str | None:
+    image = soup.find("img", attrs={"itemprop": "image"})
+    image_url = None
+    if image:
+        image_url = image.get("data-src") or image.get("src")
+
+    if not image_url:
+        for attributes in (
+            {"property": "og:image:secure_url"},
+            {"property": "og:image"},
+            {"name": "twitter:image"},
+        ):
+            meta = soup.find("meta", attrs=attributes)
+            if meta and meta.get("content"):
+                image_url = meta["content"]
+                break
+
+    if not image_url:
+        return None
+
+    image_url = urljoin(page_url, image_url.strip())
+    parsed_url = urlsplit(image_url)
+    if parsed_url.scheme != "https" or not parsed_url.netloc:
+        return None
+    return image_url
 
 
 def rechercher_candidats(
@@ -112,6 +139,7 @@ def scraper_fiche(url: str) -> dict | None:
     soup = BeautifulSoup(response.text, "html.parser")
 
     plante = {"url": url}
+    plante["image_url"] = _extract_image_url(soup, url)
 
     # ── Nom de la plante ──────────────────────────────────────────────
     h1 = soup.find("h1")
@@ -260,9 +288,15 @@ def initialiser_base(conn: sqlite3.Connection):
             desc_taille        TEXT,
             periode_taille     TEXT,
             description        TEXT,
+            image_url          TEXT,
             date_scraping      TEXT DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    columns = {
+        row[1] for row in conn.execute("PRAGMA table_info(plantes)").fetchall()
+    }
+    if "image_url" not in columns:
+        conn.execute("ALTER TABLE plantes ADD COLUMN image_url TEXT")
     conn.commit()
     print("  [OK] Base SQLite initialisée")
 
@@ -288,7 +322,7 @@ def sauvegarder_en_base(df: pd.DataFrame, db_path: str):
             "periode_plantation", "rusticite", "exposition",
             "ph_sol", "type_sol", "humidite_sol",
             "taille", "desc_taille", "periode_taille",
-            "description"
+            "description", "image_url"
         ]
 
         valeurs = {col: data.get(col) for col in colonnes}

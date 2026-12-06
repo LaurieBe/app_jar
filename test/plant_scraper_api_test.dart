@@ -1,16 +1,40 @@
 import 'dart:convert';
 
 import 'package:app_jar/plant_scraper_api.dart';
+import 'package:app_jar/plant_scraper_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   test('uses the configured base URI for scraper requests', () async {
     final api = PlantScraperApi(
       baseUri: Uri.parse('http://192.168.1.20:8765'),
       client: MockClient((request) async {
         expect(request.url.host, '192.168.1.20');
+        expect(request.url.port, 8765);
+        return http.Response(
+          jsonEncode({'estimated_seconds': 8}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    addTearDown(api.close);
+
+    expect(await api.estimateSearchDuration(), const Duration(seconds: 8));
+  });
+
+  test('uses the saved base URL for scraper requests', () async {
+    await PlantScraperSettings.saveBaseUrl('http://10.0.2.2:8765');
+    final api = PlantScraperApi(
+      client: MockClient((request) async {
+        expect(request.url.host, '10.0.2.2');
         expect(request.url.port, 8765);
         return http.Response(
           jsonEncode({'estimated_seconds': 8}),

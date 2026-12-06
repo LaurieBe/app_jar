@@ -3,6 +3,7 @@ class Plant {
     required this.name,
     this.scientificName,
     this.sourceUrl,
+    this.imageUrl,
     this.type,
     this.size,
     this.heightDescription,
@@ -36,6 +37,7 @@ class Plant {
   final String name;
   final String? scientificName;
   final String? sourceUrl;
+  final String? imageUrl;
   final String? type;
   final double? size;
   final String? heightDescription;

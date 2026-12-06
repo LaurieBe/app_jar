@@ -1,7 +1,5 @@
-import 'dart:developer';
-
 import 'package:app_jar/area.dart';
-import 'package:app_jar/database_helper.dart';
+import 'package:app_jar/admin_page.dart';
 import 'package:app_jar/model.dart';
 import 'package:app_jar/plantlistpage.dart';
 import 'package:app_jar/widgets/collection_summary_card.dart';
@@ -23,35 +21,6 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   int _selectedIndex = 0;
 
-  Future<void> _reloadPlants(BuildContext context, AppModel model) async {
-    try {
-      final plants = await DatabaseHelper().loadPlantsFromDB();
-      if (!context.mounted) return;
-
-      model.replacePlants(plants);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            plants.isEmpty
-                ? 'Aucune plante trouvée dans la base de données.'
-                : '${plants.length} plantes chargées depuis la base de données.',
-          ),
-        ),
-      );
-    } catch (error, stackTrace) {
-      log(
-        'Erreur lors du rechargement des plantes.',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      if (!context.mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Impossible de recharger les plantes.')),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Consumer<AppModel>(
@@ -60,7 +29,11 @@ class _HomePageState extends State<HomePage> {
         final pages = [
           _HomeContent(
             count: model.plantList.length,
-            onReload: () => _reloadPlants(context, model),
+            onOpenAdmin: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const AdminPage()),
+              );
+            },
             onOpenPlants: () => setState(() => _selectedIndex = 1),
             onOpenZones: () => setState(() => _selectedIndex = 2),
             packageInfo: HomePage._packageInfo,
@@ -102,23 +75,21 @@ class _HomePageState extends State<HomePage> {
                     data: NavigationBarThemeData(
                       iconTheme:
                           WidgetStateProperty.resolveWith<IconThemeData?>(
-                        (states) => IconThemeData(
-                          color: states.contains(WidgetState.selected)
-                              ? colors.onPrimaryContainer
-                              : colors.onSecondaryContainer,
-                        ),
-                      ),
-                      labelTextStyle:
-                          WidgetStateProperty.resolveWith<TextStyle?>(
-                        (states) => Theme.of(context)
-                            .textTheme
-                            .labelMedium
-                            ?.copyWith(
+                            (states) => IconThemeData(
                               color: states.contains(WidgetState.selected)
                                   ? colors.onPrimaryContainer
                                   : colors.onSecondaryContainer,
                             ),
-                      ),
+                          ),
+                      labelTextStyle:
+                          WidgetStateProperty.resolveWith<TextStyle?>(
+                            (states) => Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  color: states.contains(WidgetState.selected)
+                                      ? colors.onPrimaryContainer
+                                      : colors.onSecondaryContainer,
+                                ),
+                          ),
                     ),
                     child: NavigationBar(
                       selectedIndex: _selectedIndex,
@@ -161,14 +132,14 @@ class _HomePageState extends State<HomePage> {
 class _HomeContent extends StatelessWidget {
   const _HomeContent({
     required this.count,
-    required this.onReload,
+    required this.onOpenAdmin,
     required this.onOpenPlants,
     required this.onOpenZones,
     required this.packageInfo,
   });
 
   final int count;
-  final VoidCallback onReload;
+  final VoidCallback onOpenAdmin;
   final VoidCallback onOpenPlants;
   final VoidCallback onOpenZones;
   final Future<PackageInfo> packageInfo;
@@ -209,9 +180,9 @@ class _HomeContent extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 IconButton.filledTonal(
-                  tooltip: 'Recharger',
-                  onPressed: onReload,
-                  icon: const Icon(Icons.refresh),
+                  tooltip: 'Administration',
+                  onPressed: onOpenAdmin,
+                  icon: const Icon(Icons.settings_outlined),
                 ),
               ],
             ),

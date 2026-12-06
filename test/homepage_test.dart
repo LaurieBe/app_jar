@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   testWidgets('shows app version and build number on the home page', (
@@ -74,27 +75,19 @@ void main() {
     const selectedState = {WidgetState.selected};
     const unselectedState = <WidgetState>{};
     expect(
-      navigationBarTheme.iconTheme!
-          .resolve(selectedState)!
-          .color,
+      navigationBarTheme.iconTheme!.resolve(selectedState)!.color,
       colors.onPrimaryContainer,
     );
     expect(
-      navigationBarTheme.iconTheme!
-          .resolve(unselectedState)!
-          .color,
+      navigationBarTheme.iconTheme!.resolve(unselectedState)!.color,
       colors.onSecondaryContainer,
     );
     expect(
-      navigationBarTheme.labelTextStyle!
-          .resolve(selectedState)!
-          .color,
+      navigationBarTheme.labelTextStyle!.resolve(selectedState)!.color,
       colors.onPrimaryContainer,
     );
     expect(
-      navigationBarTheme.labelTextStyle!
-          .resolve(unselectedState)!
-          .color,
+      navigationBarTheme.labelTextStyle!.resolve(unselectedState)!.color,
       colors.onSecondaryContainer,
     );
     expect(tester.getSize(find.byType(IndexedStack)).height, greaterThan(500));
@@ -147,6 +140,36 @@ void main() {
 
     expect(tester.widget<NavigationBar>(navigationBar).selectedIndex, 0);
     expect(find.text('Explorer'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('admin page saves the scraper API base URL', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => AppModel(),
+        child: const MaterialApp(home: HomePage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Recharger'), findsNothing);
+    expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
+    await tester.tap(find.byTooltip('Administration'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Administration'), findsOneWidget);
+    expect(find.text('PLANT_SCRAPER_BASE_URL'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'http://10.0.2.2:8765');
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+
+    final preferences = await SharedPreferences.getInstance();
+    expect(
+      preferences.getString('plant_scraper_base_url'),
+      'http://10.0.2.2:8765',
+    );
     expect(tester.takeException(), isNull);
   });
 }
