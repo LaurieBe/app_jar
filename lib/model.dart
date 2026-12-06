@@ -20,4 +20,15 @@ class AppModel extends ChangeNotifier {
     _plantList = List<Plant>.unmodifiable([..._plantList, plant]);
     notifyListeners();
   }
+
+  bool removePlantBySourceUrl(String sourceUrl) {
+    final updatedPlants = _plantList
+        .where((plant) => plant.sourceUrl != sourceUrl)
+        .toList();
+    if (updatedPlants.length == _plantList.length) return false;
+
+    _plantList = List<Plant>.unmodifiable(updatedPlants);
+    notifyListeners();
+    return true;
+  }
 }

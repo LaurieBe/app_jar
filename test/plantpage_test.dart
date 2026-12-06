@@ -141,4 +141,34 @@ void main() {
     expect(find.byTooltip('Retour'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('plant deletion is available at the bottom and can be canceled', (
+    tester,
+  ) async {
+    const plant = Plant(
+      name: 'Rosier',
+      sourceUrl: 'https://example.com/rosier',
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(home: MyPlantPage(plantList: [plant], index: 0)),
+    );
+
+    final deleteButton = find.byKey(const ValueKey('delete-plant-button'));
+    expect(deleteButton, findsOneWidget);
+
+    await tester.ensureVisible(deleteButton);
+    await tester.tap(deleteButton);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('« Rosier » sera retirée de votre liste.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Annuler'));
+    await tester.pumpAndSettle();
+
+    expect(deleteButton, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

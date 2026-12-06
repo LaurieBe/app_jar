@@ -1,6 +1,10 @@
 import 'dart:math' as math;
+import 'dart:developer' as developer;
 
+import 'package:app_jar/database_helper.dart';
+import 'package:app_jar/model.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import 'plant.dart';
 import 'plant_periods.dart';
@@ -197,6 +201,9 @@ class MyPlantCaracteristics extends StatelessWidget {
                   ),
                 for (final section in sections)
                   if (section != null) section,
+                if (showTitleHeader &&
+                    plant.sourceUrl?.trim().isNotEmpty == true)
+                  _DeletePlantButton(plant: plant),
               ]),
             ),
           ),
@@ -314,6 +321,80 @@ class MyPlantCaracteristics extends StatelessWidget {
       }
     }
     return rows;
+  }
+}
+
+class _DeletePlantButton extends StatelessWidget {
+  const _DeletePlantButton({required this.plant});
+
+  final Plant plant;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 8),
+      child: SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          key: const ValueKey('delete-plant-button'),
+          onPressed: () => _confirmAndDeletePlant(context, plant),
+          icon: const Icon(Icons.delete_outline),
+          label: const Text('Supprimer cette plante'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Theme.of(context).colorScheme.error,
+            side: BorderSide(color: Theme.of(context).colorScheme.error),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> _confirmAndDeletePlant(BuildContext context, Plant plant) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Supprimer cette plante ?'),
+      content: Text('« ${plant.name} » sera retirée de votre liste.'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: const Text('Annuler'),
+        ),
+        FilledButton(
+          key: const ValueKey('confirm-delete-plant'),
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: const Text('Supprimer'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return;
+
+  final sourceUrl = plant.sourceUrl!.trim();
+  try {
+    final deleted = await DatabaseHelper().deletePlantBySourceUrl(sourceUrl);
+    if (!deleted) {
+      throw StateError('La plante "${plant.name}" est introuvable en base.');
+    }
+    if (!context.mounted) return;
+
+    context.read<AppModel>().removePlantBySourceUrl(sourceUrl);
+    Navigator.of(context).pop();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('« ${plant.name} » a été supprimée.')),
+    );
+  } catch (error, stackTrace) {
+    developer.log(
+      'Erreur lors de la suppression de la plante "${plant.name}".',
+      error: error,
+      stackTrace: stackTrace,
+    );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Impossible de supprimer cette plante.')),
+    );
   }
 }
 

@@ -163,6 +163,24 @@ class DatabaseHelper {
     return id > 0;
   }
 
+  Future<bool> deletePlantBySourceUrl(String sourceUrl) async {
+    if (sourceUrl.trim().isEmpty) {
+      throw ArgumentError.value(
+        sourceUrl,
+        'sourceUrl',
+        'Une URL est requise.',
+      );
+    }
+
+    final db = await database;
+    final deletedRows = await db.delete(
+      'plantes',
+      where: 'url = ?',
+      whereArgs: [sourceUrl],
+    );
+    return deletedRows > 0;
+  }
+
   /// Helper pour parser les doubles depuis la base
   double? _parseDouble(dynamic value) {
     if (value == null) return null;
