@@ -11,22 +11,28 @@ class PlantWeatherRisk {
     required this.plantName,
     required this.hardinessTemperatureCelsius,
     required this.level,
+    this.imageUrl,
+    this.sourceUrl,
   });
 
   final String plantName;
   final double hardinessTemperatureCelsius;
   final PlantWeatherRiskLevel level;
+  final String? imageUrl;
+  final String? sourceUrl;
 }
 
 class WeatherRiskDay {
   const WeatherRiskDay({
     required this.date,
     required this.minimumTemperatureCelsius,
+    required this.maximumTemperatureCelsius,
     required this.plantRisks,
   });
 
   final DateTime date;
   final double minimumTemperatureCelsius;
+  final double maximumTemperatureCelsius;
   final List<PlantWeatherRisk> plantRisks;
 }
 
@@ -83,6 +89,8 @@ class WeatherService {
               plantName: plant.name,
               hardinessTemperatureCelsius: threshold,
               level: PlantWeatherRiskLevel.high,
+              imageUrl: plant.imageUrl,
+              sourceUrl: plant.sourceUrl,
             ),
           );
         } else if (minimumTemperature <=
@@ -92,6 +100,8 @@ class WeatherService {
               plantName: plant.name,
               hardinessTemperatureCelsius: threshold,
               level: PlantWeatherRiskLevel.moderate,
+              imageUrl: plant.imageUrl,
+              sourceUrl: plant.sourceUrl,
             ),
           );
         }
@@ -101,6 +111,7 @@ class WeatherService {
         WeatherRiskDay(
           date: weather.dates[index],
           minimumTemperatureCelsius: minimumTemperature,
+          maximumTemperatureCelsius: weather.maximumTemperatures[index],
           plantRisks: List.unmodifiable(plantRisks),
         ),
       );
@@ -174,7 +185,7 @@ class WeatherService {
       {
         'latitude': latitude.toString(),
         'longitude': longitude.toString(),
-        'daily': 'temperature_2m_min',
+        'daily': 'temperature_2m_min,temperature_2m_max',
         'forecast_days': '7',
         'timezone': 'auto',
       },
@@ -192,27 +203,35 @@ class WeatherService {
     }
     final daily = decoded['daily'] as Map;
     final rawDates = daily['time'];
-    final rawTemperatures = daily['temperature_2m_min'];
+    final rawMinimumTemperatures = daily['temperature_2m_min'];
+    final rawMaximumTemperatures = daily['temperature_2m_max'];
     if (rawDates is! List ||
-        rawTemperatures is! List ||
-        rawDates.length != rawTemperatures.length ||
+        rawMinimumTemperatures is! List ||
+        rawMaximumTemperatures is! List ||
+        rawDates.length != rawMinimumTemperatures.length ||
+        rawDates.length != rawMaximumTemperatures.length ||
         rawDates.isEmpty) {
       throw const FormatException('Prévisions de températures invalides.');
     }
 
     final dates = <DateTime>[];
-    final temperatures = <double>[];
+    final minimumTemperatures = <double>[];
+    final maximumTemperatures = <double>[];
     for (var index = 0; index < rawDates.length; index++) {
       final date = rawDates[index];
-      final temperature = _asDouble(rawTemperatures[index]);
-      if (date is! String || temperature == null) {
+      final minimumTemperature = _asDouble(rawMinimumTemperatures[index]);
+      final maximumTemperature = _asDouble(rawMaximumTemperatures[index]);
+      if (date is! String ||
+          minimumTemperature == null ||
+          maximumTemperature == null) {
         throw const FormatException('Prévisions de températures invalides.');
       }
       dates.add(DateTime.parse(date));
-      temperatures.add(temperature);
+      minimumTemperatures.add(minimumTemperature);
+      maximumTemperatures.add(maximumTemperature);
     }
 
-    return _DailyWeather(dates, temperatures);
+    return _DailyWeather(dates, minimumTemperatures, maximumTemperatures);
   }
 
   Future<http.Response> _get(Uri uri) {
@@ -236,8 +255,13 @@ class _WeatherLocation {
 }
 
 class _DailyWeather {
-  const _DailyWeather(this.dates, this.minimumTemperatures);
+  const _DailyWeather(
+    this.dates,
+    this.minimumTemperatures,
+    this.maximumTemperatures,
+  );
 
   final List<DateTime> dates;
   final List<double> minimumTemperatures;
+  final List<double> maximumTemperatures;
 }

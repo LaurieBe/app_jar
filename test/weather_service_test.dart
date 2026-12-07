@@ -35,13 +35,17 @@ void main() {
         }
 
         expect(request.url.host, 'api.open-meteo.com');
-        expect(request.url.queryParameters['daily'], 'temperature_2m_min');
+        expect(
+          request.url.queryParameters['daily'],
+          'temperature_2m_min,temperature_2m_max',
+        );
         expect(request.url.queryParameters['forecast_days'], '7');
         return http.Response(
           jsonEncode({
             'daily': {
               'time': ['2026-12-08', '2026-12-09', '2026-12-10'],
               'temperature_2m_min': [-8, -6, -5],
+              'temperature_2m_max': [1, 2, 4],
             },
           }),
           200,
@@ -59,6 +63,7 @@ void main() {
       expect(forecast.locationName, 'Paris');
       expect(forecast.plantsWithoutHardinessCount, 1);
       expect(forecast.days, hasLength(3));
+      expect(forecast.days.first.maximumTemperatureCelsius, 1);
       expect(forecast.days[0].plantRisks, hasLength(2));
       expect(forecast.days[0].plantRisks[0].level, PlantWeatherRiskLevel.high);
       expect(
@@ -89,6 +94,10 @@ void main() {
   testWidgets('shows high and moderate risks in the weather alert card', (
     tester,
   ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 780));
+    addTearDown(() async {
+      await tester.binding.setSurfaceSize(null);
+    });
     SharedPreferences.setMockInitialValues({'weather_postal_code': '75001'});
     final client = MockClient((request) async {
       if (request.url.host == 'geocoding-api.open-meteo.com') {
@@ -113,6 +122,7 @@ void main() {
           'daily': {
             'time': ['2026-12-08', '2026-12-09'],
             'temperature_2m_min': [-8, -6],
+            'temperature_2m_max': [1, 2],
           },
         }),
         200,
@@ -140,10 +150,18 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Attention'), findsOneWidget);
-    expect(find.text('1 à protéger · 1 en vigilance'), findsOneWidget);
-    expect(find.text('• Rose (seuil -8 °C)'), findsNWidgets(2));
-    expect(find.text('• Camélia (seuil -10 °C)'), findsOneWidget);
+    expect(find.text('Un coup de froid arrive'), findsOneWidget);
+    expect(find.textContaining('plante(s) sensible(s)'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('weather-alert-card')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Alerte météo'), findsOneWidget);
+    expect(find.text('Les 4 prochains jours'), findsOneWidget);
+    expect(find.text('Vos plantes sensibles'), findsOneWidget);
+    await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+    await tester.pumpAndSettle();
+    expect(find.text('Sensible sous -8 °C'), findsOneWidget);
+    expect(find.text('Sensible sous -10 °C'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

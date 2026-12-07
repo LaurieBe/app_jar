@@ -1,4 +1,6 @@
 import 'package:app_jar/plant.dart';
+import 'package:app_jar/weather_alert_page.dart';
+import 'package:app_jar/weather_formatting.dart';
 import 'package:app_jar/weather_service.dart';
 import 'package:app_jar/weather_settings.dart';
 import 'package:flutter/material.dart';
@@ -84,18 +86,45 @@ class _WeatherAlertCardState extends State<WeatherAlertCard> {
     }
   }
 
+  Future<void> _openDetails() async {
+    final forecast = _forecast;
+    if (forecast == null) return;
+
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => WeatherAlertPage(
+          plants: widget.plants,
+          forecast: forecast,
+          service: widget.service,
+        ),
+      ),
+    );
+    if (mounted) _loadForecast();
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: _buildContent(context, colors),
+      color: _forecast == null
+          ? colors.surfaceContainerLowest
+          : const Color(0xFFFFF0E3),
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const ValueKey('weather-alert-card'),
+        onTap: _forecast == null ? null : _openDetails,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: _buildContent(context),
+        ),
       ),
     );
   }
 
-  Widget _buildContent(BuildContext context, ColorScheme colors) {
+  Widget _buildContent(BuildContext context) {
     if (_isLoading) {
       return const Row(
         children: [
@@ -112,8 +141,7 @@ class _WeatherAlertCardState extends State<WeatherAlertCard> {
     if (_needsPostalCode) {
       return _MessageContent(
         icon: Icons.location_on_outlined,
-        title: 'Alerte météo',
-        message: 'Ajoutez votre code postal dans Administration.',
+        message: 'Configurez votre code postal pour afficher les alertes.',
         actionLabel: 'Configurer',
         onAction: widget.onConfigureLocation,
       );
@@ -122,7 +150,6 @@ class _WeatherAlertCardState extends State<WeatherAlertCard> {
     if (_errorMessage != null) {
       return _MessageContent(
         icon: Icons.cloud_off_outlined,
-        title: 'Alerte météo',
         message: _errorMessage!,
         actionLabel: 'Réessayer',
         onAction: _loadForecast,
@@ -130,161 +157,145 @@ class _WeatherAlertCardState extends State<WeatherAlertCard> {
     }
 
     final forecast = _forecast!;
-    final riskDays = forecast.days
-        .where((day) => day.plantRisks.isNotEmpty)
-        .toList();
-    final hasHighRisk = riskDays.any(
-      (day) => day.plantRisks.any(
-        (risk) => risk.level == PlantWeatherRiskLevel.high,
-      ),
+    final riskPlants = _sensitivePlants(forecast);
+    final firstRiskDay = _firstRiskDay(forecast);
+    final hasHighRisk = riskPlants.any(
+      (risk) => risk.level == PlantWeatherRiskLevel.high,
     );
-    final titleColor = hasHighRisk ? colors.error : colors.tertiary;
+    final allPlantsWithoutHardiness =
+        widget.plants.isNotEmpty &&
+        forecast.plantsWithoutHardinessCount == widget.plants.length;
+    final title = firstRiskDay == null
+        ? allPlantsWithoutHardiness
+              ? 'Rusticité à compléter'
+              : 'Pas de gel annoncé'
+        : hasHighRisk
+        ? 'Un coup de froid arrive'
+        : 'Froid à surveiller';
+    final subtitle = firstRiskDay == null
+        ? allPlantsWithoutHardiness
+              ? 'Les plantes ne peuvent pas encore être évaluées'
+              : 'Aucun risque pour les 4 prochains jours'
+        : 'Dès ${formatWeatherDay(firstRiskDay.date).toLowerCase()} · '
+              '${formatWeatherTemperature(firstRiskDay.minimumTemperatureCelsius)}';
+    final details = riskPlants.isEmpty
+        ? 'Voir les prévisions'
+        : '${riskPlants.length} plante(s) sensible(s) · Voir l’alerte';
 
-    return Column(
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Icon(Icons.warning_amber_rounded, color: titleColor),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Attention',
+        Icon(
+          Icons.ac_unit,
+          color: firstRiskDay == null
+              ? Theme.of(context).colorScheme.primary
+              : const Color(0xFF9E3F00),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: titleColor,
+                  color: firstRiskDay == null
+                      ? Theme.of(context).colorScheme.onSurface
+                      : const Color(0xFF8F3900),
                   fontWeight: FontWeight.w600,
                 ),
               ),
-            ),
-            IconButton(
-              tooltip: 'Actualiser les prévisions',
-              onPressed: _loadForecast,
-              icon: const Icon(Icons.refresh),
-              visualDensity: VisualDensity.compact,
-            ),
-          ],
-        ),
-        Text(
-          '${forecast.locationName} · Prévisions sur 7 jours · Open-Meteo',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SizedBox(height: 12),
-        if (forecast.plantsWithoutHardinessCount == widget.plants.length &&
-            widget.plants.isNotEmpty)
-          const Text('Aucun seuil de rusticité renseigné pour vos plantes.')
-        else if (riskDays.isEmpty)
-          const Text(
-            'Aucun risque de froid détecté pour les 7 prochains jours.',
-          )
-        else
-          for (final day in riskDays) _buildRiskDay(context, day),
-        if (forecast.plantsWithoutHardinessCount > 0 &&
-            forecast.plantsWithoutHardinessCount < widget.plants.length) ...[
-          const SizedBox(height: 8),
-          Text(
-            '${forecast.plantsWithoutHardinessCount} plante(s) sans seuil '
-            'de rusticité ne peuvent pas être évaluées.',
-            style: Theme.of(context).textTheme.bodySmall,
+              const SizedBox(height: 2),
+              Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      details,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    color: Theme.of(context).colorScheme.primary,
+                    size: 20,
+                  ),
+                ],
+              ),
+            ],
           ),
-        ],
+        ),
       ],
     );
   }
 
-  Widget _buildRiskDay(BuildContext context, WeatherRiskDay day) {
-    final highRiskCount = day.plantRisks
-        .where((risk) => risk.level == PlantWeatherRiskLevel.high)
-        .length;
-    final moderateRiskCount = day.plantRisks.length - highRiskCount;
-    final shownRisks = day.plantRisks.take(3);
-
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '${_formatDate(day.date)} · ${_formatTemperature(day.minimumTemperatureCelsius)}',
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-          Text(
-            [
-              if (highRiskCount > 0) '$highRiskCount à protéger',
-              if (moderateRiskCount > 0) '$moderateRiskCount en vigilance',
-            ].join(' · '),
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-          for (final risk in shownRisks)
-            Padding(
-              padding: const EdgeInsets.only(left: 12, top: 2),
-              child: Text(
-                '• ${risk.plantName} (seuil ${_formatTemperature(risk.hardinessTemperatureCelsius)})',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          if (day.plantRisks.length > shownRisks.length)
-            Padding(
-              padding: const EdgeInsets.only(left: 12, top: 2),
-              child: Text(
-                'et ${day.plantRisks.length - shownRisks.length} autre(s)',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-        ],
-      ),
-    );
+  List<PlantWeatherRisk> _sensitivePlants(WeatherForecast forecast) {
+    final risksByName = <String, PlantWeatherRisk>{};
+    for (final day in forecast.days.take(4)) {
+      for (final risk in day.plantRisks) {
+        final key = risk.sourceUrl ?? risk.plantName;
+        final existing = risksByName[key];
+        if (existing == null ||
+            (risk.level == PlantWeatherRiskLevel.high &&
+                existing.level == PlantWeatherRiskLevel.moderate)) {
+          risksByName[key] = risk;
+        }
+      }
+    }
+    return risksByName.values.toList();
   }
 
-  static String _formatDate(DateTime date) {
-    const weekdays = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
-    final weekday = weekdays[date.weekday - 1];
-    final day = date.day.toString().padLeft(2, '0');
-    final month = date.month.toString().padLeft(2, '0');
-    return '$weekday $day/$month';
-  }
-
-  static String _formatTemperature(double temperature) {
-    final formatted = temperature
-        .toStringAsFixed(1)
-        .replaceFirst(RegExp(r'\.0$'), '')
-        .replaceAll('.', ',');
-    return '$formatted °C';
+  WeatherRiskDay? _firstRiskDay(WeatherForecast forecast) {
+    for (final day in forecast.days.take(4)) {
+      if (day.plantRisks.isNotEmpty) return day;
+    }
+    return null;
   }
 }
 
 class _MessageContent extends StatelessWidget {
   const _MessageContent({
     required this.icon,
-    required this.title,
     required this.message,
     required this.actionLabel,
     required this.onAction,
   });
 
   final IconData icon;
-  final String title;
   final String message;
   final String actionLabel;
   final VoidCallback onAction;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final colors = Theme.of(context).colorScheme;
+    return Row(
       children: [
-        Row(
-          children: [
-            Icon(icon),
-            const SizedBox(width: 8),
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Text(message),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(onPressed: onAction, child: Text(actionLabel)),
+        Icon(icon, color: colors.primary),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Alerte météo',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 4),
+              Text(message, style: Theme.of(context).textTheme.bodySmall),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: onAction,
+                  child: Text(actionLabel),
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );

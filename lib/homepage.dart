@@ -207,16 +207,16 @@ class _HomeContent extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 24),
-            CollectionSummaryCard(
-              title: 'Votre collection',
-              description: '$count plantes disponibles',
-              icon: Icons.eco_outlined,
-            ),
-            const SizedBox(height: 16),
             WeatherAlertCard(
               key: ValueKey(weatherRefreshKey),
               plants: plants,
               onConfigureLocation: onOpenAdmin,
+            ),
+            const SizedBox(height: 16),
+            CollectionSummaryCard(
+              title: 'Votre collection',
+              description: '$count plantes disponibles',
+              icon: Icons.eco_outlined,
             ),
             const SizedBox(height: 24),
             Text('Explorer', style: textTheme.titleLarge),
