@@ -1,5 +1,5 @@
 import 'package:app_jar/plant.dart';
-import 'package:app_jar/plant_data_normalizer.dart';
+import 'package:app_jar/plant_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

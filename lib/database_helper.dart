@@ -2,7 +2,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'dart:io';
 import 'package:app_jar/plant.dart';
-import 'package:app_jar/plant_data_normalizer.dart';
+import 'package:app_jar/plant_data.dart';
 import 'dart:developer';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';

@@ -7,6 +7,10 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   testWidgets('shows app version and build number on the home page', (
     tester,
   ) async {
@@ -31,9 +35,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('v1.0.0+1'), findsOneWidget);
     expect(find.text('Plantes'), findsNWidgets(2));
     expect(find.text('Zones'), findsNWidgets(2));
+    expect(find.text('Alerte météo'), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(
       (tester.widget<GridView>(find.byType(GridView)).gridDelegate
@@ -49,6 +53,9 @@ void main() {
       find.descendant(of: plantCard, matching: find.byType(Column)),
       findsOneWidget,
     );
+    await tester.drag(find.byType(ListView).first, const Offset(0, -1000));
+    await tester.pumpAndSettle();
+    expect(find.text('v1.0.0+1'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -139,13 +146,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.widget<NavigationBar>(navigationBar).selectedIndex, 0);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -800));
+    await tester.pumpAndSettle();
     expect(find.text('Explorer'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('admin page saves the scraper API base URL', (tester) async {
-    SharedPreferences.setMockInitialValues({});
-
     await tester.pumpWidget(
       ChangeNotifierProvider(
         create: (_) => AppModel(),
@@ -161,8 +168,22 @@ void main() {
 
     expect(find.text('Administration'), findsOneWidget);
     expect(find.text('PLANT_SCRAPER_BASE_URL'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'http://10.0.2.2:8765');
+    await tester.enterText(
+      find.byType(TextField).at(0),
+      'http://10.0.2.2:8765',
+    );
     await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+
+    await tester.ensureVisible(find.byType(TextField).at(1));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(1), '75001');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Enregistrer le code postal'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Enregistrer le code postal'));
     await tester.pumpAndSettle();
 
     final preferences = await SharedPreferences.getInstance();
@@ -170,6 +191,7 @@ void main() {
       preferences.getString('plant_scraper_base_url'),
       'http://10.0.2.2:8765',
     );
+    expect(preferences.getString('weather_postal_code'), '75001');
     expect(tester.takeException(), isNull);
   });
 }

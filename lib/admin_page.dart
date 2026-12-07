@@ -1,4 +1,5 @@
 import 'package:app_jar/plant_scraper_settings.dart';
+import 'package:app_jar/weather_settings.dart';
 import 'package:flutter/material.dart';
 
 class AdminPage extends StatefulWidget {
@@ -10,10 +11,13 @@ class AdminPage extends StatefulWidget {
 
 class _AdminPageState extends State<AdminPage> {
   final _baseUrlController = TextEditingController();
+  final _postalCodeController = TextEditingController();
   bool _isLoading = true;
   bool _isSaving = false;
+  bool _isSavingPostalCode = false;
   String? _loadError;
   String? _saveError;
+  String? _postalCodeSaveError;
 
   @override
   void initState() {
@@ -24,6 +28,7 @@ class _AdminPageState extends State<AdminPage> {
   @override
   void dispose() {
     _baseUrlController.dispose();
+    _postalCodeController.dispose();
     super.dispose();
   }
 
@@ -35,8 +40,10 @@ class _AdminPageState extends State<AdminPage> {
 
     try {
       final baseUrl = await PlantScraperSettings.loadBaseUrl();
+      final postalCode = await WeatherSettings.loadPostalCode();
       if (!mounted) return;
       _baseUrlController.text = baseUrl;
+      _postalCodeController.text = postalCode ?? '';
       setState(() {
         _isLoading = false;
       });
@@ -46,6 +53,40 @@ class _AdminPageState extends State<AdminPage> {
         _isLoading = false;
         _loadError = 'Impossible de charger les paramètres : $error';
       });
+    }
+  }
+
+  Future<void> _savePostalCode() async {
+    if (_isSavingPostalCode) return;
+
+    setState(() {
+      _isSavingPostalCode = true;
+      _postalCodeSaveError = null;
+    });
+
+    try {
+      await WeatherSettings.savePostalCode(_postalCodeController.text);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Code postal enregistré.')),
+      );
+    } on FormatException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _postalCodeSaveError = error.message;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _postalCodeSaveError =
+            'Impossible d’enregistrer le code postal : $error';
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSavingPostalCode = false;
+        });
+      }
     }
   }
 
@@ -162,6 +203,43 @@ class _AdminPageState extends State<AdminPage> {
                 )
               : const Icon(Icons.save_outlined),
           label: const Text('Enregistrer'),
+        ),
+        const SizedBox(height: 32),
+        Text('Alerte météo', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        Text(
+          'Le code postal sert à rechercher les prévisions locales pour toutes '
+          'les plantes de votre collection.',
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _postalCodeController,
+          keyboardType: TextInputType.number,
+          maxLength: 5,
+          decoration: const InputDecoration(
+            labelText: 'Code postal (France)',
+            hintText: '75001',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        if (_postalCodeSaveError != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            _postalCodeSaveError!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ],
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: _isSavingPostalCode ? null : _savePostalCode,
+          icon: _isSavingPostalCode
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.save_outlined),
+          label: const Text('Enregistrer le code postal'),
         ),
       ],
     );

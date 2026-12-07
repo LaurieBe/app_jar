@@ -1,6 +1,6 @@
 import 'package:app_jar/plant.dart';
 import 'package:app_jar/plant_list_view.dart';
-import 'package:app_jar/plant_periods.dart';
+import 'package:app_jar/plant_data.dart';
 import 'package:app_jar/plant_search.dart';
 import 'package:app_jar/plant_scraper_api.dart';
 import 'package:app_jar/widgets/app_filter_chip.dart';

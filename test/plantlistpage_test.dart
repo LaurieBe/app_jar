@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:app_jar/app_theme.dart';
 import 'package:app_jar/plant.dart';
-import 'package:app_jar/plant_data_normalizer.dart';
+import 'package:app_jar/plant_data.dart';
 import 'package:app_jar/plant_scraper_api.dart';
 import 'package:app_jar/plantlistpage.dart';
 import 'package:app_jar/widgets/app_filter_chip.dart';

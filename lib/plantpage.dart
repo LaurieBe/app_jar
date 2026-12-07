@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'plant.dart';
-import 'plant_periods.dart';
+import 'plant_data.dart';
 import 'widgets/plant_thumbnail.dart';
 
 class MyPlantPage extends StatelessWidget {

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:app_jar/plant.dart';
-import 'package:app_jar/plant_data_normalizer.dart';
+import 'package:app_jar/plant_data.dart';
 import 'package:app_jar/plant_scraper_settings.dart';
 import 'package:http/http.dart' as http;
 

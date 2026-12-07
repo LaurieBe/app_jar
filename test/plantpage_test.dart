@@ -1,5 +1,5 @@
 import 'package:app_jar/plant.dart';
-import 'package:app_jar/plant_data_normalizer.dart';
+import 'package:app_jar/plant_data.dart';
 import 'package:app_jar/plantpage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';

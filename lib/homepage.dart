@@ -1,9 +1,11 @@
 import 'package:app_jar/area.dart';
 import 'package:app_jar/admin_page.dart';
 import 'package:app_jar/model.dart';
+import 'package:app_jar/plant.dart';
 import 'package:app_jar/plantlistpage.dart';
 import 'package:app_jar/widgets/collection_summary_card.dart';
 import 'package:app_jar/widgets/home_action_card.dart';
+import 'package:app_jar/widgets/weather_alert_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -20,6 +22,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   int _selectedIndex = 0;
+  int _weatherRefreshKey = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -29,10 +32,21 @@ class _HomePageState extends State<HomePage> {
         final pages = [
           _HomeContent(
             count: model.plantList.length,
+            plants: model.plantList,
+            weatherRefreshKey: _weatherRefreshKey,
             onOpenAdmin: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const AdminPage()),
-              );
+              Navigator.of(context)
+                  .push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AdminPage(),
+                    ),
+                  )
+                  .then((_) {
+                    if (!mounted) return;
+                    setState(() {
+                      _weatherRefreshKey++;
+                    });
+                  });
             },
             onOpenPlants: () => setState(() => _selectedIndex = 1),
             onOpenZones: () => setState(() => _selectedIndex = 2),
@@ -60,6 +74,7 @@ class _HomePageState extends State<HomePage> {
               if (!didPop && _selectedIndex != 0) {
                 setState(() {
                   _selectedIndex = 0;
+                  _weatherRefreshKey++;
                 });
               }
             },
@@ -96,6 +111,7 @@ class _HomePageState extends State<HomePage> {
                       onDestinationSelected: (index) {
                         setState(() {
                           _selectedIndex = index;
+                          if (index == 0) _weatherRefreshKey++;
                         });
                       },
                       backgroundColor: colors.surfaceContainerLowest,
@@ -132,6 +148,8 @@ class _HomePageState extends State<HomePage> {
 class _HomeContent extends StatelessWidget {
   const _HomeContent({
     required this.count,
+    required this.plants,
+    required this.weatherRefreshKey,
     required this.onOpenAdmin,
     required this.onOpenPlants,
     required this.onOpenZones,
@@ -139,6 +157,8 @@ class _HomeContent extends StatelessWidget {
   });
 
   final int count;
+  final List<Plant> plants;
+  final int weatherRefreshKey;
   final VoidCallback onOpenAdmin;
   final VoidCallback onOpenPlants;
   final VoidCallback onOpenZones;
@@ -191,6 +211,12 @@ class _HomeContent extends StatelessWidget {
               title: 'Votre collection',
               description: '$count plantes disponibles',
               icon: Icons.eco_outlined,
+            ),
+            const SizedBox(height: 16),
+            WeatherAlertCard(
+              key: ValueKey(weatherRefreshKey),
+              plants: plants,
+              onConfigureLocation: onOpenAdmin,
             ),
             const SizedBox(height: 24),
             Text('Explorer', style: textTheme.titleLarge),
