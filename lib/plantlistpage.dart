@@ -283,7 +283,7 @@ class _PlantListPageState extends State<PlantListPage> {
           _matchesSelectedValue(_filters.foliage, plant.persistence) &&
           _matchesSelectedHeight(plant) &&
           _matchesSelectedFloweringPeriod(plant.floweringPeriod) &&
-          _matchesMinimumHardiness(plant.hardiness);
+          _matchesMinimumHardiness(plant);
     }).toList();
 
     filteredPlants.sort(_comparePlants);
@@ -305,15 +305,15 @@ class _PlantListPageState extends State<PlantListPage> {
         return -_compareNames(first, second);
       case _PlantSortOrder.heightAscending:
         return _compareMeasurements(
-          _heightMeasurement(first)?.representativeMeters,
-          _heightMeasurement(second)?.representativeMeters,
+          first.heightRepresentativeMeters,
+          second.heightRepresentativeMeters,
           first,
           second,
         );
       case _PlantSortOrder.heightDescending:
         return _compareMeasurements(
-          _heightMeasurement(first)?.representativeMeters,
-          _heightMeasurement(second)?.representativeMeters,
+          first.heightRepresentativeMeters,
+          second.heightRepresentativeMeters,
           first,
           second,
           descending: true,
@@ -382,10 +382,8 @@ class _PlantListPageState extends State<PlantListPage> {
 
   bool _matchesSelectedHeight(Plant plant) {
     if (_filters.heightBands.isEmpty) return true;
-    final measurement = _heightMeasurement(plant);
-    if (measurement == null) return false;
     return _filters.heightBands.any(
-      (band) => _heightBandMatches(band, measurement),
+      (band) => _heightBandMatches(band, plant),
     );
   }
 
@@ -401,10 +399,10 @@ class _PlantListPageState extends State<PlantListPage> {
     return plantMonths.any(selectedMonths.contains);
   }
 
-  bool _matchesMinimumHardiness(String? hardiness) {
+  bool _matchesMinimumHardiness(Plant plant) {
     final threshold = _filters.minimumTemperature;
     if (threshold == null) return true;
-    final supportedTemperature = _minimumHardinessTemperature(hardiness);
+    final supportedTemperature = plant.hardinessTemperatureCelsius;
     return supportedTemperature != null && supportedTemperature <= threshold;
   }
 
@@ -418,14 +416,29 @@ class _PlantListPageState extends State<PlantListPage> {
     return _distinctOptions(_plantList.map((plant) => plant.persistence ?? ''));
   }
 
-  List<double> get _availableHardinessTemperatures {
-    final temperatures = _plantList
-        .map((plant) => _minimumHardinessTemperature(plant.hardiness))
-        .whereType<double>()
-        .toSet()
+  List<_HardinessTemperatureOption> get _availableHardinessTemperatures {
+    final labelsByTemperature = <double, String>{};
+    for (final plant in _plantList) {
+      final temperature = plant.hardinessTemperatureCelsius;
+      final label = plant.hardinessLabel;
+      if (temperature != null && label != null) {
+        labelsByTemperature.putIfAbsent(temperature, () => label);
+      }
+    }
+
+    final options = labelsByTemperature.entries
+        .map(
+          (entry) => _HardinessTemperatureOption(
+            temperatureCelsius: entry.key,
+            label: entry.value,
+          ),
+        )
         .toList();
-    temperatures.sort((first, second) => second.compareTo(first));
-    return temperatures;
+    options.sort(
+      (first, second) =>
+          second.temperatureCelsius.compareTo(first.temperatureCelsius),
+    );
+    return options;
   }
 
   Future<void> _showFilterSheet() async {
@@ -532,16 +545,14 @@ const _seasonWords = {
   _PlantSeason.autumn: 'automne',
 };
 
-class _PlantHeightMeasurement {
-  const _PlantHeightMeasurement({
-    required this.minimumMeters,
-    required this.maximumMeters,
+class _HardinessTemperatureOption {
+  const _HardinessTemperatureOption({
+    required this.temperatureCelsius,
+    required this.label,
   });
 
-  final double minimumMeters;
-  final double maximumMeters;
-
-  double get representativeMeters => (minimumMeters + maximumMeters) / 2;
+  final double temperatureCelsius;
+  final String label;
 }
 
 String _heightBandLabel(_PlantHeightBand band) {
@@ -557,61 +568,23 @@ String _heightBandLabel(_PlantHeightBand band) {
   }
 }
 
-_PlantHeightMeasurement? _heightMeasurement(Plant plant) {
-  final description = plant.heightDescription?.trim();
-  if (description != null && description.isNotEmpty) {
-    final matches = RegExp(
-      r'(\d+(?:[,.]\d+)?)\s*(cm|m)?\b',
-      caseSensitive: false,
-    ).allMatches(description).toList();
-    if (matches.isNotEmpty) {
-      String? defaultUnit;
-      for (final match in matches) {
-        final unit = match.group(2);
-        if (unit != null) {
-          defaultUnit = unit.toLowerCase();
-          break;
-        }
-      }
-
-      final values = <double>[];
-      for (final match in matches) {
-        final value = double.tryParse(match.group(1)!.replaceAll(',', '.'));
-        if (value == null) continue;
-        final unit = (match.group(2) ?? defaultUnit ?? 'm').toLowerCase();
-        values.add(unit == 'cm' ? value / 100 : value);
-      }
-      if (values.isNotEmpty) {
-        return _PlantHeightMeasurement(
-          minimumMeters: values.reduce(
-            (first, second) => first < second ? first : second,
-          ),
-          maximumMeters: values.reduce(
-            (first, second) => first > second ? first : second,
-          ),
-        );
-      }
-    }
-  }
-
-  final size = plant.size;
-  if (size == null) return null;
-  return _PlantHeightMeasurement(minimumMeters: size, maximumMeters: size);
-}
-
 bool _heightBandMatches(
   _PlantHeightBand band,
-  _PlantHeightMeasurement measurement,
+  Plant plant,
 ) {
+  final minimumMeters = plant.heightMinimumMeters;
+  final maximumMeters = plant.heightMaximumMeters;
+  if (minimumMeters == null || maximumMeters == null) return false;
+
   switch (band) {
     case _PlantHeightBand.under50Cm:
-      return measurement.minimumMeters < 0.5;
+      return minimumMeters < 0.5;
     case _PlantHeightBand.from50CmToUnder1M:
-      return measurement.maximumMeters >= 0.5 && measurement.minimumMeters < 1;
+      return maximumMeters >= 0.5 && minimumMeters < 1;
     case _PlantHeightBand.from1MTo3M:
-      return measurement.maximumMeters >= 1 && measurement.minimumMeters <= 3;
+      return maximumMeters >= 1 && minimumMeters <= 3;
     case _PlantHeightBand.over3M:
-      return measurement.maximumMeters > 3;
+      return maximumMeters > 3;
   }
 }
 
@@ -625,23 +598,6 @@ int? _latestFloweringMonth(Plant plant) {
   final months = floweringMonthsForPeriod(plant.floweringPeriod);
   if (months.isEmpty) return null;
   return months.reduce((first, second) => first > second ? first : second);
-}
-
-double? _minimumHardinessTemperature(String? hardiness) {
-  if (hardiness == null) return null;
-  final match = RegExp(
-    r'(-?\d+(?:[,.]\d+)?)\s*°?\s*C\b',
-    caseSensitive: false,
-  ).firstMatch(hardiness);
-  if (match == null) return null;
-  return double.tryParse(match.group(1)!.replaceAll(',', '.'));
-}
-
-String _formatTemperature(double temperature) {
-  return temperature
-      .toStringAsFixed(1)
-      .replaceFirst(RegExp(r'\.0$'), '')
-      .replaceAll('.', ',');
 }
 
 // FILTRES ET TRI //
@@ -677,7 +633,7 @@ class _PlantFilterSheet extends StatefulWidget {
   final _PlantFilters initialFilters;
   final List<String> exposures;
   final List<String> foliage;
-  final List<double> hardinessTemperatures;
+  final List<_HardinessTemperatureOption> hardinessTemperatures;
 
   @override
   State<_PlantFilterSheet> createState() => _PlantFilterSheetState();
@@ -931,14 +887,19 @@ class _PlantFilterSheetState extends State<_PlantFilterSheet> {
                 setState(() => _minimumTemperature = null);
               },
             ),
-            ...widget.hardinessTemperatures.map((temperature) {
+            ...widget.hardinessTemperatures.map((option) {
               return AppFilterChip(
-                key: ValueKey('hardiness-${temperature.toString()}'),
-                label: Text('${_formatTemperature(temperature)}°'),
-                selected: _minimumTemperature == temperature,
+                key: ValueKey(
+                  'hardiness-${option.temperatureCelsius.toString()}',
+                ),
+                label: Text(option.label),
+                selected:
+                    _minimumTemperature == option.temperatureCelsius,
                 onSelected: (selected) {
                   setState(() {
-                    _minimumTemperature = selected ? temperature : null;
+                    _minimumTemperature = selected
+                        ? option.temperatureCelsius
+                        : null;
                   });
                 },
               );

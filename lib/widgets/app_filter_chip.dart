@@ -24,7 +24,8 @@ class AppFilterChip extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
         ),
-        backgroundColor: Colors.transparent,
+        side: BorderSide.none,
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
       ),
     );
   }

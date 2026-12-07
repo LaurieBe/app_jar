@@ -63,7 +63,7 @@ class PlantListSliver extends StatelessWidget {
               : scientificName;
           final trailing =
               trailingBuilder?.call(context, plant) ??
-              (plant.sizeLabel?.isNotEmpty == true
+              (plant.heightDescription?.isNotEmpty == true
                   ? _PlantSizeLabel(plant: plant)
                   : null);
 
@@ -155,7 +155,7 @@ class _PlantSizeLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = plant.sizeLabel;
+    final size = plant.heightDescription;
     if (size == null || size.isEmpty) return const SizedBox.shrink();
 
     return Text(

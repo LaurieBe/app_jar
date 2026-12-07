@@ -50,9 +50,9 @@ class MyPlantCaracteristics extends StatelessWidget {
     final area = _clean(plant.area);
     final comment = _clean(plant.comment);
     final type = _clean(plant.type);
-    final height = _clean(plant.sizeLabel);
-    final width = _formatDimension(plant.width);
-    final hardiness = _formatHardinessTemperature(plant.hardiness);
+    final height = _clean(plant.heightDescription);
+    final width = _clean(plant.width);
+    final hardiness = _clean(plant.hardinessLabel);
     final exposure = _clean(plant.exposure);
     final floweringPeriod = _clean(plant.floweringPeriod);
     final floweringMonths = floweringMonthsForPeriod(floweringPeriod);
@@ -66,6 +66,7 @@ class MyPlantCaracteristics extends StatelessWidget {
     final timelineLabel = floweringMonths.isNotEmpty
         ? floweringPeriod
         : _clean(flowerDates);
+    final pruningDescription = _clean(plant.pruningDescription);
 
     final metrics = <_PlantMetric>[
       if (height != null || width != null)
@@ -127,7 +128,7 @@ class MyPlantCaracteristics extends StatelessWidget {
           _PlantField('Période de plantation', plant.plantingPeriod),
           _PlantField('Taille', plant.pruning),
           _PlantField('Période de taille', plant.pruningPeriod),
-          _PlantField('Conseils de taille', plant.pruningDescription),
+          _PlantField('Conseils de taille', pruningDescription),
         ]),
       ),
       _buildSection(
@@ -672,8 +673,6 @@ class _PlantInfoRow extends StatelessWidget {
             child: Text(
               value,
               textAlign: TextAlign.end,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
               style: valueStyle ?? theme.textTheme.bodyMedium,
             ),
           ),
@@ -700,72 +699,4 @@ class _PlantField {
 String? _clean(String? value) {
   final trimmed = value?.trim();
   return trimmed == null || trimmed.isEmpty ? null : trimmed;
-}
-
-String? _formatDimension(String? dimension) {
-  final text = _clean(dimension);
-  if (text == null) return null;
-
-  final matches = RegExp(
-    r'(\d+(?:[,.]\d+)?)\s*(cm|m)?\b',
-    caseSensitive: false,
-  ).allMatches(text).toList();
-  if (matches.isEmpty) return null;
-
-  String? defaultUnit;
-  for (final match in matches) {
-    final unit = match.group(2)?.toLowerCase();
-    if (unit != null) {
-      defaultUnit = unit;
-      break;
-    }
-  }
-  final values = <double>[];
-  for (final match in matches) {
-    final value = double.tryParse(match.group(1)!.replaceAll(',', '.'));
-    if (value == null) continue;
-    final unit = (match.group(2)?.toLowerCase() ?? defaultUnit ?? 'm');
-    values.add(unit == 'cm' ? value / 100 : value);
-  }
-  if (values.isEmpty) return null;
-
-  final minimum = values.reduce(
-    (first, second) => first < second ? first : second,
-  );
-  final maximum = values.reduce(
-    (first, second) => first > second ? first : second,
-  );
-  final useCentimeters = maximum < 1;
-  final unit = useCentimeters ? 'cm' : 'm';
-  final scale = useCentimeters ? 100 : 1;
-  final formattedMinimum = _formatDimensionNumber(minimum * scale);
-  if (minimum == maximum) return '$formattedMinimum $unit';
-  return '$formattedMinimum–${_formatDimensionNumber(maximum * scale)} $unit';
-}
-
-String _formatDimensionNumber(double value) {
-  return value
-      .toStringAsFixed(2)
-      .replaceFirst(RegExp(r'\.?0+$'), '')
-      .replaceAll('.', ',');
-}
-
-String? _formatHardinessTemperature(String? hardiness) {
-  final text = _clean(hardiness);
-  if (text == null) return null;
-
-  final match = RegExp(
-    r'(-?\d+(?:[,.]\d+)?)\s*°?\s*C\b',
-    caseSensitive: false,
-  ).firstMatch(text);
-  final temperature =
-      double.tryParse(match?.group(1)?.replaceAll(',', '.') ?? '') ??
-      double.tryParse(text.replaceAll(',', '.'));
-  if (temperature == null) return null;
-
-  final formatted = temperature
-      .toStringAsFixed(1)
-      .replaceFirst(RegExp(r'\.0$'), '')
-      .replaceAll('.', ',');
-  return '$formatted°C';
 }

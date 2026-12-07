@@ -5,12 +5,15 @@ class Plant {
     this.sourceUrl,
     this.imageUrl,
     this.type,
-    this.size,
     this.heightDescription,
+    this.heightMinimumMeters,
+    this.heightMaximumMeters,
     this.width,
     this.growth,
     this.exposure,
     this.hardiness,
+    this.hardinessLabel,
+    this.hardinessTemperatureCelsius,
     this.ph,
     this.soil,
     this.watering,
@@ -39,35 +42,15 @@ class Plant {
   final String? sourceUrl;
   final String? imageUrl;
   final String? type;
-  final double? size;
   final String? heightDescription;
+  final double? heightMinimumMeters;
+  final double? heightMaximumMeters;
 
-  String? get sizeLabel {
-    final description = heightDescription?.trim();
-    if (description != null && description.isNotEmpty) {
-      final withoutZeroDecimals = description.replaceAllMapped(
-        RegExp(r'(\d)[,.]0+(?=\D|$)'),
-        (match) => match.group(1)!,
-      );
-      return withoutZeroDecimals.replaceAllMapped(
-        RegExp(r'(\d)\.(\d)'),
-        (match) => '${match.group(1)},${match.group(2)}',
-      );
-    }
-
-    final height = size;
-    if (height == null) return null;
-
-    final isCentimeters = height < 1;
-    final displayedHeight = isCentimeters ? height * 100 : height;
-    final formattedHeight = displayedHeight
-        .toStringAsFixed(2)
-        .replaceAllMapped(
-          RegExp(r'(\d)[,.]0+(?=\D|$)'),
-          (match) => match.group(1)!,
-        )
-        .replaceAll('.', ',');
-    return '$formattedHeight ${isCentimeters ? 'cm' : 'm'}';
+  double? get heightRepresentativeMeters {
+    final minimum = heightMinimumMeters;
+    final maximum = heightMaximumMeters;
+    if (minimum == null || maximum == null) return null;
+    return (minimum + maximum) / 2;
   }
 
   final String? width;
@@ -76,6 +59,8 @@ class Plant {
   final String? soil;
   final String? ph;
   final String? watering;
+  final String? hardinessLabel;
+  final double? hardinessTemperatureCelsius;
   final String? floweringPeriod;
   final String? inflorescenceType;
   final String? plantingPeriod;

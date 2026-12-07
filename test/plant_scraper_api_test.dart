@@ -167,6 +167,10 @@ void main() {
               'nom_complet': 'Magnolia étoilé',
               'nom_latin': 'Magnolia stellata',
               'hauteur': '3,5 m',
+              'largeur': '0,75 m',
+              'rusticite': "Jusqu'à -18,5°C (zone USDA 7a)",
+              'taille': 'Tailler après la floraison.',
+              'desc_taille': 'Tailler après la floraison.',
               'exposition': 'Soleil',
               'humidite_sol': 'Frais',
             },
@@ -184,7 +188,13 @@ void main() {
     expect(plants.single.name, 'Magnolia étoilé');
     expect(plants.single.scientificName, 'Magnolia stellata');
     expect(plants.single.sourceUrl, 'https://example.test/magnolia');
-    expect(plants.single.size, 3.5);
+    expect(plants.single.heightDescription, '3,5 m');
+    expect(plants.single.heightMinimumMeters, 3.5);
+    expect(plants.single.heightMaximumMeters, 3.5);
+    expect(plants.single.width, '75 cm');
+    expect(plants.single.hardinessLabel, '-18,5°C');
+    expect(plants.single.hardinessTemperatureCelsius, -18.5);
+    expect(plants.single.pruning, isNull);
     expect(plants.single.watering, 'Frais');
   });
 

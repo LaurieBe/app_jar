@@ -1,4 +1,5 @@
 import 'package:app_jar/plant.dart';
+import 'package:app_jar/plant_data_normalizer.dart';
 import 'package:app_jar/plantpage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -13,19 +14,20 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final plant = Plant(
-      name: 'Rosier',
-      scientificName: 'Rosa',
-      size: 1.2,
-      heightDescription: '1,2 m',
-      width: '0,75 m',
-      growth: 'Modérée',
-      hardiness: "Jusqu'à -18°C (zone USDA 7a)",
-      floweringPeriod: 'Juin à Août',
-      area: 'Terrasse',
-      type: 'Arbuste',
-      comment: 'Une plante adaptée au jardin.',
-      exposure: 'Soleil',
+    final plant = PlantDataNormalizer.normalize(
+      const Plant(
+        name: 'Rosier',
+        scientificName: 'Rosa',
+        heightDescription: '1,2 m',
+        width: '0,75 m',
+        growth: 'Modérée',
+        hardiness: "Jusqu'à -18°C (zone USDA 7a)",
+        floweringPeriod: 'Juin à Août',
+        area: 'Terrasse',
+        type: 'Arbuste',
+        comment: 'Une plante adaptée au jardin.',
+        exposure: 'Soleil',
+      ),
     );
 
     await tester.pumpWidget(
@@ -151,7 +153,7 @@ void main() {
     );
 
     await tester.pumpWidget(
-      const MaterialApp(home: MyPlantPage(plantList: [plant], index: 0)),
+      MaterialApp(home: MyPlantPage(plantList: [plant], index: 0)),
     );
 
     final deleteButton = find.byKey(const ValueKey('delete-plant-button'));
@@ -169,6 +171,40 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(deleteButton, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('long plant fields are fully shown without duplicate pruning', (
+    tester,
+  ) async {
+    const soil =
+        'Argilo-limoneux (riche et léger), caillouteux (pauvre et filtrant), '
+        'calcaire (pauvre en humus), et bien drainé.';
+    const pruning =
+        'En fin d’hiver, entre février et mars et avant la reprise de la '
+        'végétation, taillez les branches.';
+    final plant = PlantDataNormalizer.normalize(
+      const Plant(
+        name: 'Albizia',
+        soil: soil,
+        pruning: pruning,
+        pruningDescription: pruning,
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: MyPlantPage(plantList: [plant], index: 0)),
+    );
+
+    final soilValue = find.text(soil);
+    await tester.ensureVisible(soilValue);
+    expect(
+      tester.renderObject<RenderParagraph>(soilValue).didExceedMaxLines,
+      isFalse,
+    );
+    expect(find.text('Taille'), findsNothing);
+    expect(find.text('Conseils de taille'), findsOneWidget);
+    expect(find.text(pruning), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

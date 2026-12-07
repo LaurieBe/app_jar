@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:app_jar/app_theme.dart';
 import 'package:app_jar/plant.dart';
+import 'package:app_jar/plant_data_normalizer.dart';
 import 'package:app_jar/plant_scraper_api.dart';
 import 'package:app_jar/plantlistpage.dart';
 import 'package:app_jar/widgets/app_filter_chip.dart';
@@ -401,15 +402,15 @@ void main() {
       await tester.binding.setSurfaceSize(null);
     });
 
-    const plants = [
-      Plant(name: 'Tiny', size: 40, heightDescription: '40 cm'),
-      Plant(name: 'Small', size: 90, heightDescription: '90 cm'),
-      Plant(name: 'Medium', size: 1.2, heightDescription: '1.20 m'),
-      Plant(name: 'Tall', size: 4, heightDescription: '4 m'),
+    final plants = [
+      Plant(name: 'Tiny', heightDescription: '40 cm'),
+      Plant(name: 'Small', heightDescription: '90 cm'),
+      Plant(name: 'Medium', heightDescription: '1.20 m'),
+      Plant(name: 'Tall', heightDescription: '4 m'),
       Plant(name: 'Unknown'),
-    ];
+    ].map(PlantDataNormalizer.normalize).toList();
     await tester.pumpWidget(
-      const MaterialApp(home: PlantListPage(plantList: plants)),
+      MaterialApp(home: PlantListPage(plantList: plants)),
     );
 
     await _openFilters(tester);
@@ -490,19 +491,19 @@ void main() {
   testWidgets('filters hardiness by the selected minimum temperature', (
     tester,
   ) async {
-    const plants = [
+    final plants = [
       Plant(name: 'Warm', hardiness: "Jusqu'à -12°C (zone USDA 8a)"),
       Plant(name: 'Boundary', hardiness: "Jusqu'à -18°C (zone USDA 7a)"),
       Plant(name: 'Colder', hardiness: "Jusqu'à -20.5°C (zone USDA 6b)"),
       Plant(name: 'Hardy', hardiness: "Jusqu'à -29°C (zone USDA 5)"),
       Plant(name: 'Unknown'),
-    ];
+    ].map(PlantDataNormalizer.normalize).toList();
     await tester.pumpWidget(
-      const MaterialApp(home: PlantListPage(plantList: plants)),
+      MaterialApp(home: PlantListPage(plantList: plants)),
     );
 
     await _openFilters(tester);
-    await _selectHardinessChip(tester, '-18°');
+    await _selectHardinessChip(tester, '-18°C');
     await _applyFilters(tester);
 
     expect(_visiblePlantNames(tester), ['Boundary', 'Colder', 'Hardy']);

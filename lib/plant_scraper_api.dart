@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:app_jar/plant.dart';
+import 'package:app_jar/plant_data_normalizer.dart';
 import 'package:app_jar/plant_scraper_settings.dart';
 import 'package:http/http.dart' as http;
 
@@ -106,12 +107,12 @@ class PlantScraperApi {
         throw const FormatException('Une fiche plante ne contient pas de nom.');
       }
 
-      return Plant(
+      return PlantDataNormalizer.normalize(
+        Plant(
         name: name,
         scientificName: _asText(record['nom_latin']),
         sourceUrl: _asText(record['url']),
         imageUrl: _asText(record['image_url']),
-        size: _parseHeight(record['hauteur']),
         heightDescription: _asText(record['hauteur']),
         width: _asText(record['largeur']),
         growth: _asText(record['croissance']),
@@ -130,6 +131,7 @@ class PlantScraperApi {
         pruningDescription: _asText(record['desc_taille']),
         pruningPeriod: _asText(record['periode_taille']),
         comment: _asText(record['description']),
+        ),
       );
     }).toList();
   }
@@ -240,15 +242,6 @@ class PlantScraperApi {
 
   String? _asText(dynamic value) => value?.toString();
 
-  double? _parseHeight(dynamic value) {
-    if (value is num) return value.toDouble();
-    if (value is! String) return null;
-
-    final match = RegExp(r'\d+(?:[,.]\d+)?').firstMatch(value);
-    return match == null
-        ? null
-        : double.tryParse(match.group(0)!.replaceAll(',', '.'));
-  }
 }
 
 class PlantScraperSearchStatus {
