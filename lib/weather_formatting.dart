@@ -3,7 +3,7 @@ String formatWeatherTemperature(double temperature) {
       .toStringAsFixed(1)
       .replaceFirst(RegExp(r'\.0$'), '')
       .replaceAll('.', ',');
-  return '$formatted °C';
+  return '$formatted°';
 }
 
 String formatWeatherDay(DateTime date, {bool abbreviated = false}) {

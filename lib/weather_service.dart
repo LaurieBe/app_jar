@@ -27,12 +27,14 @@ class WeatherRiskDay {
     required this.date,
     required this.minimumTemperatureCelsius,
     required this.maximumTemperatureCelsius,
+    required this.weatherCode,
     required this.plantRisks,
   });
 
   final DateTime date;
   final double minimumTemperatureCelsius;
   final double maximumTemperatureCelsius;
+  final int weatherCode;
   final List<PlantWeatherRisk> plantRisks;
 }
 
@@ -112,6 +114,7 @@ class WeatherService {
           date: weather.dates[index],
           minimumTemperatureCelsius: minimumTemperature,
           maximumTemperatureCelsius: weather.maximumTemperatures[index],
+          weatherCode: weather.weatherCodes[index],
           plantRisks: List.unmodifiable(plantRisks),
         ),
       );
@@ -185,7 +188,7 @@ class WeatherService {
       {
         'latitude': latitude.toString(),
         'longitude': longitude.toString(),
-        'daily': 'temperature_2m_min,temperature_2m_max',
+        'daily': 'temperature_2m_min,temperature_2m_max,weather_code',
         'forecast_days': '7',
         'timezone': 'auto',
       },
@@ -205,11 +208,14 @@ class WeatherService {
     final rawDates = daily['time'];
     final rawMinimumTemperatures = daily['temperature_2m_min'];
     final rawMaximumTemperatures = daily['temperature_2m_max'];
+    final rawWeatherCodes = daily['weather_code'];
     if (rawDates is! List ||
         rawMinimumTemperatures is! List ||
         rawMaximumTemperatures is! List ||
+        rawWeatherCodes is! List ||
         rawDates.length != rawMinimumTemperatures.length ||
         rawDates.length != rawMaximumTemperatures.length ||
+        rawDates.length != rawWeatherCodes.length ||
         rawDates.isEmpty) {
       throw const FormatException('Prévisions de températures invalides.');
     }
@@ -217,21 +223,30 @@ class WeatherService {
     final dates = <DateTime>[];
     final minimumTemperatures = <double>[];
     final maximumTemperatures = <double>[];
+    final weatherCodes = <int>[];
     for (var index = 0; index < rawDates.length; index++) {
       final date = rawDates[index];
       final minimumTemperature = _asDouble(rawMinimumTemperatures[index]);
       final maximumTemperature = _asDouble(rawMaximumTemperatures[index]);
+      final weatherCode = _asInt(rawWeatherCodes[index]);
       if (date is! String ||
           minimumTemperature == null ||
-          maximumTemperature == null) {
+          maximumTemperature == null ||
+          weatherCode == null) {
         throw const FormatException('Prévisions de températures invalides.');
       }
       dates.add(DateTime.parse(date));
       minimumTemperatures.add(minimumTemperature);
       maximumTemperatures.add(maximumTemperature);
+      weatherCodes.add(weatherCode);
     }
 
-    return _DailyWeather(dates, minimumTemperatures, maximumTemperatures);
+    return _DailyWeather(
+      dates,
+      minimumTemperatures,
+      maximumTemperatures,
+      weatherCodes,
+    );
   }
 
   Future<http.Response> _get(Uri uri) {
@@ -242,6 +257,13 @@ class WeatherService {
   static double? _asDouble(dynamic value) {
     if (value is num) return value.toDouble();
     if (value is String) return double.tryParse(value);
+    return null;
+  }
+
+  static int? _asInt(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value);
     return null;
   }
 }
@@ -259,9 +281,11 @@ class _DailyWeather {
     this.dates,
     this.minimumTemperatures,
     this.maximumTemperatures,
+    this.weatherCodes,
   );
 
   final List<DateTime> dates;
   final List<double> minimumTemperatures;
   final List<double> maximumTemperatures;
+  final List<int> weatherCodes;
 }

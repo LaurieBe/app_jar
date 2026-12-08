@@ -1,5 +1,6 @@
 import 'package:app_jar/plant.dart';
 import 'package:app_jar/weather_formatting.dart';
+import 'package:app_jar/weather_icons.dart';
 import 'package:app_jar/weather_service.dart';
 import 'package:app_jar/weather_settings.dart';
 import 'package:flutter/material.dart';
@@ -139,13 +140,7 @@ class _WeatherAlertPageState extends State<WeatherAlertPage> {
                         ),
                     ],
                   ),
-                const SizedBox(height: 8),
-                Text(
-                  'Températures minimales / maximales · en °C',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
+
                 const SizedBox(height: 24),
                 Row(
                   children: [
@@ -189,13 +184,11 @@ class _WeatherAlertPageState extends State<WeatherAlertPage> {
                   ),
                 ],
                 const SizedBox(height: 16),
-                const _AdviceCard(),
-                const SizedBox(height: 16),
                 Text(
                   'Prévisions Open-Meteo · ${_forecast.locationName} '
                   '(${_forecast.postalCode})',
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
+                    color: colors.primary,
                   ),
                 ),
               ],
@@ -215,12 +208,15 @@ class _WeatherAlertPageState extends State<WeatherAlertPage> {
   ) {
     final alertDay = firstHighRiskDay ?? firstRiskDay;
     final allPlantsWithoutHardiness = _allPlantsWithoutHardiness;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final textTheme = theme.textTheme;
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF0E3),
+        color: colors.errorContainer,
         borderRadius: BorderRadius.circular(22),
       ),
       child: Column(
@@ -228,7 +224,7 @@ class _WeatherAlertPageState extends State<WeatherAlertPage> {
         children: [
           Row(
             children: [
-              const Icon(Icons.ac_unit, color: Color(0xFF9E3F00), size: 18),
+              Icon(Icons.ac_unit, color: colors.onErrorContainer, size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -237,12 +233,9 @@ class _WeatherAlertPageState extends State<WeatherAlertPage> {
                             ? 'SEUILS DE RUSTICITÉ À COMPLÉTER'
                             : 'MÉTÉO DES PLANTES'
                       : severeRisk
-                      ? 'RISQUE DE GEL · ${formatWeatherDay(alertDay.date).toUpperCase()}'
+                      ? 'RISQUE DE FROID · ${formatWeatherDay(alertDay.date).toUpperCase()}'
                       : 'VIGILANCE AU FROID · ${formatWeatherDay(alertDay.date).toUpperCase()}',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: const Color(0xFF9E3F00),
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: textTheme.labelSmall?.copyWith(color: colors.onErrorContainer,fontWeight: FontWeight.w700,),
                 ),
               ),
             ],
@@ -251,38 +244,19 @@ class _WeatherAlertPageState extends State<WeatherAlertPage> {
           Text(
             alertDay == null
                 ? allPlantsWithoutHardiness
-                      ? 'La rusticité de vos plantes est à renseigner.'
-                      : 'Pas de coup de froid annoncé.'
-                : severeRisk
-                ? 'Un coup de froid arrive, des plantes à protéger.'
-                : 'Un coup de froid à surveiller.',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              color: const Color(0xFF8F3900),
-              height: 1.15,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            alertDay == null
-                ? allPlantsWithoutHardiness
                       ? 'Les prévisions ne permettent pas encore d’évaluer le risque.'
                       : 'Aucun risque sous les seuils de rusticité prévu dans les 4 prochains jours.'
                 : 'La minimale descend jusqu’à '
                       '${formatWeatherTemperature(alertDay.minimumTemperatureCelsius)} '
                       '${formatWeatherDay(alertDay.date).toLowerCase()}.',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: const Color(0xFF75421F),
-            ),
+            style: textTheme.bodyMedium?.copyWith(color: colors.onErrorContainer,),
           ),
           if (sensitivePlantCount > 0) ...[
             const SizedBox(height: 8),
             Text(
               '$sensitivePlantCount plante(s) sensible(s) · '
               '${severeRisk ? 'À mettre à l’abri' : 'Voir les précautions'}',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: const Color(0xFF8F3900),
-                fontWeight: FontWeight.w600,
-              ),
+              style: textTheme.labelSmall?.copyWith(color: colors.onErrorContainer),
             ),
           ],
         ],
@@ -343,20 +317,22 @@ class _ForecastDayCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final textTheme = theme.textTheme;
     final hasHighRisk = day.plantRisks.any(
       (risk) => risk.level == PlantWeatherRiskLevel.high,
     );
     final hasModerateRisk = day.plantRisks.isNotEmpty;
     final backgroundColor = hasHighRisk
-        ? const Color(0xFFFFF0E3)
+        ? colors.errorContainer
         : hasModerateRisk
-        ? const Color(0xFFFFF7F0)
-        : Theme.of(context).colorScheme.surfaceContainerLowest;
-    final icon = day.minimumTemperatureCelsius <= 0
-        ? Icons.ac_unit
-        : day.maximumTemperatureCelsius < 10
-        ? Icons.cloud_outlined
-        : Icons.wb_sunny_outlined;
+        ? colors.errorContainer.withValues(alpha:0.3)
+        : colors.surfaceContainerLowest;
+    final icon = weatherIconForConditions(
+      minimumTemperatureCelsius: day.minimumTemperatureCelsius,
+      weatherCode: day.weatherCode,
+    );
 
     return Container(
       height: 126,
@@ -372,15 +348,15 @@ class _ForecastDayCard extends StatelessWidget {
             fit: BoxFit.scaleDown,
             child: Text(
               formatWeatherDay(day.date, abbreviated: true),
-              style: Theme.of(context).textTheme.bodySmall,
+              style: textTheme.bodySmall,
             ),
           ),
-          Icon(icon, size: 22, color: const Color(0xFF9E3F00)),
+          Icon(icon, size: 22, color: colors.onErrorContainer,),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
               formatWeatherTemperature(day.minimumTemperatureCelsius),
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -389,7 +365,7 @@ class _ForecastDayCard extends StatelessWidget {
             fit: BoxFit.scaleDown,
             child: Text(
               'max. ${formatWeatherTemperature(day.maximumTemperatureCelsius)}',
-              style: Theme.of(context).textTheme.bodySmall,
+              style: theme.textTheme.bodySmall,
             ),
           ),
         ],
@@ -415,10 +391,11 @@ class _PlantAlertCard extends StatelessWidget {
     final risk = alert.risk;
     final isHighRisk = risk.level == PlantWeatherRiskLevel.high;
     final imageUrl = risk.imageUrl;
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
 
     return Card(
-      color: colorScheme.surfaceContainerLowest,
+      color: colors.surfaceContainerLowest,
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -433,10 +410,10 @@ class _PlantAlertCard extends StatelessWidget {
                 height: 58,
                 child: imageUrl == null || imageUrl.isEmpty
                     ? ColoredBox(
-                        color: colorScheme.primaryContainer,
+                        color: colors.primaryContainer,
                         child: Icon(
                           Icons.eco_outlined,
-                          color: colorScheme.primary,
+                          color: colors.primary,
                         ),
                       )
                     : Image.network(
@@ -444,10 +421,10 @@ class _PlantAlertCard extends StatelessWidget {
                         fit: BoxFit.cover,
                         errorBuilder: (context, error, stackTrace) {
                           return ColoredBox(
-                            color: colorScheme.primaryContainer,
+                            color: colors.primaryContainer,
                             child: Icon(
                               Icons.eco_outlined,
-                              color: colorScheme.primary,
+                              color: colors.primary,
                             ),
                           );
                         },
@@ -463,13 +440,13 @@ class _PlantAlertCard extends StatelessWidget {
                     risk.plantName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall,
+                    style: theme.textTheme.titleSmall,
                   ),
                   const SizedBox(height: 2),
                   Text(
                     'Sensible sous '
                     '${formatWeatherTemperature(risk.hardinessTemperatureCelsius)}',
-                    style: Theme.of(context).textTheme.bodySmall,
+                    style: theme.textTheme.bodySmall,
                   ),
                   const SizedBox(height: 4),
                   Row(
@@ -477,7 +454,7 @@ class _PlantAlertCard extends StatelessWidget {
                       Icon(
                         isHighRisk ? Icons.home_outlined : Icons.visibility,
                         size: 14,
-                        color: isHighRisk ? colorScheme.primary : colorScheme.tertiary,
+                        color: isHighRisk ? colors.primary : colors.tertiary,
                       ),
                       const SizedBox(width: 4),
                       Expanded(
@@ -487,11 +464,11 @@ class _PlantAlertCard extends StatelessWidget {
                                     '${formatWeatherDay(alert.date).toLowerCase()}'
                               : 'À surveiller dès '
                                     '${formatWeatherDay(alert.date).toLowerCase()}',
-                          style: Theme.of(context).textTheme.bodySmall
+                          style: theme.textTheme.bodySmall
                               ?.copyWith(
                                 color: isHighRisk
-                                    ? colorScheme.primary
-                                    : colorScheme.tertiary,
+                                    ? colors.primary
+                                    : colors.tertiary,
                               ),
                         ),
                       ),
@@ -502,49 +479,6 @@ class _PlantAlertCard extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _AdviceCard extends StatelessWidget {
-  const _AdviceCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.primaryContainer,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.home_outlined, color: colors.primary),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Un abri doux et lumineux',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: colors.primary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Éloignez les pots des vitres froides et des sources de chaleur.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colors.onPrimaryContainer,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
