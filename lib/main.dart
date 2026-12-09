@@ -1,13 +1,20 @@
 import 'dart:developer';
+import 'dart:io';
 
 import 'package:app_jar/app_theme.dart';
 import 'package:app_jar/database_helper.dart';
 import 'package:app_jar/homepage.dart';
 import 'package:app_jar/model.dart';
+import 'package:app_jar/notification_service.dart';
+import 'package:app_jar/weather_alert_background.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:workmanager/workmanager.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await _initializeFrostAlerts();
   runApp(
     ChangeNotifierProvider(
       create: (context) => AppModel(),
@@ -20,6 +27,26 @@ void main() {
       },
     ),
   );
+}
+
+/// Met en place la notification d'alerte au froid : tâche quotidienne en
+/// arrière-plan et permission de notification. Une erreur ne bloque pas
+/// le démarrage de l'application.
+Future<void> _initializeFrostAlerts() async {
+  if (kIsWeb || !Platform.isAndroid) return;
+
+  try {
+    await FrostNotificationService.ensureInitialized();
+    await FrostNotificationService.requestPermissionIfNeeded();
+    await Workmanager().initialize(callbackDispatcher);
+    await registerFrostAlertTask();
+  } catch (error, stackTrace) {
+    log(
+      'Impossible d’activer la notification d’alerte au froid.',
+      error: error,
+      stackTrace: stackTrace,
+    );
+  }
 }
 
 class _StartupScreen extends StatefulWidget {
