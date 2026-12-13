@@ -103,6 +103,7 @@ class _PlantEventTile extends StatelessWidget {
     final colors = theme.colorScheme;
     final imageUrl = plant.imageUrl?.trim();
     final area = plant.area?.trim();
+    final pruningSummary = showPruningAdvice ? plant.pruning?.trim() : null;
     final pruningDescription = showPruningAdvice
         ? plant.pruningDescription?.trim()
         : null;
@@ -120,6 +121,75 @@ class _PlantEventTile extends StatelessWidget {
       if (floweringDetails != null && floweringDetails.isNotEmpty)
         floweringDetails,
     ].join('\n');
+
+    // Les tuiles de taille portent un long descriptif : vignette carrée à
+    // côté du titre, descriptif complet sur toute la largeur en dessous.
+    if (showPruningAdvice) {
+      return Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                SizedBox(
+                  width: 56,
+                  height: 56,
+                  child: PlantRowThumbnail(
+                    imageUrl: imageUrl,
+                    width: 56,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        plant.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (area != null && area.isNotEmpty)
+                        Text(
+                          area,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: bodySmallStyle?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      if (pruningSummary != null && pruningSummary.isNotEmpty)
+                        Text(
+                          pruningSummary,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: bodySmallStyle?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (pruningDescription != null && pruningDescription.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  pruningDescription,
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ),
+          ],
+        ),
+      );
+    }
 
     return Stack(
       children: [
@@ -168,14 +238,6 @@ class _PlantEventTile extends StatelessWidget {
                     style: bodySmallStyle?.copyWith(
                       color: colors.onSurfaceVariant,
                     ),
-                  ),
-                ),
-              if (pruningDescription != null && pruningDescription.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    pruningDescription,
-                    style: theme.textTheme.bodyMedium,
                   ),
                 ),
             ],

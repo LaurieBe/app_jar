@@ -157,6 +157,41 @@ void main() {
     expect(find.textContaining('Tailles de'), findsOneWidget);
   });
 
+  testWidgets('pruning tile shows thumbnail beside title and advice below', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: PlantEventPage(
+          eventType: PlantEventType.pruning,
+          plants: [
+            Plant(
+              name: 'Hortensia',
+              area: 'Massif nord',
+              pruning: 'Taille 1 fois par an',
+              imageUrl: 'https://exemple.com/h.jpg',
+              pruningDescription: 'Raccourcir les tiges.',
+            ),
+          ],
+        ),
+      ),
+    );
+    final image = find.byType(Image);
+    expect(tester.getSize(image).width, 56);
+    expect(tester.getSize(image).height, 56);
+    expect(find.textContaining('1 fois par an'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Raccourcir les tiges.')).dy,
+      greaterThan(tester.getBottomRight(find.text('Hortensia')).dy),
+      reason: 'Le descriptif doit passer sous la ligne vignette + titre',
+    );
+    expect(
+      tester.widget<Text>(find.text('Raccourcir les tiges.')).maxLines,
+      isNull,
+      reason: 'Le descriptif ne doit pas être tronqué',
+    );
+  });
+
   testWidgets('plant without image and advice renders without crash', (
     tester,
   ) async {

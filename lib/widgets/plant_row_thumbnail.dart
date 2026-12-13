@@ -1,14 +1,11 @@
 import 'package:flutter/material.dart';
 
-/// Vignette de plante « pleine hauteur » pour les tuiles de liste.
-///
-/// À placer dans un [Stack] via [Positioned] (left/top/bottom + width) pour
-/// qu'elle occupe toute la hauteur de la tuile et reste collée au bord
-/// gauche. Le [Stack] se dimensionne sur le contenu textuel, l'image suit.
+/// Vignette carrée de plante, format unique utilisé dans toute l'app
+/// (liste de plantes, page événements, carte d'alerte météo).
 class PlantRowThumbnail extends StatelessWidget {
   const PlantRowThumbnail({
     required this.imageUrl,
-    this.width = 72,
+    this.width = 56,
     this.borderRadius,
     super.key,
   });
@@ -16,8 +13,7 @@ class PlantRowThumbnail extends StatelessWidget {
   final String? imageUrl;
   final double width;
 
-  /// Arrondi à appliquer sur l'image elle-même, pour les conteneurs qui ne
-  /// découpent pas leurs coins (OpenContainer ne clippe pas son enfant).
+  /// Arrondi spécifique ; par défaut le rayon commun (12).
   final BorderRadius? borderRadius;
 
   @override
@@ -54,11 +50,10 @@ class PlantRowThumbnail extends StatelessWidget {
       );
     }
 
-    return SizedBox(
-      width: width,
-      child: borderRadius == null
-          ? content()
-          : ClipRRect(borderRadius: borderRadius!, child: content()),
+    final radius = borderRadius ?? BorderRadius.circular(12);
+    return ClipRRect(
+      borderRadius: radius,
+      child: SizedBox(width: width, height: width, child: content()),
     );
   }
 }
