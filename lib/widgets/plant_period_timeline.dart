@@ -124,12 +124,14 @@ class PlantPeriodTimeline extends StatelessWidget {
               children: [
                 for (final month in plantMonthShortNames)
                   Expanded(
-                    child: Text(
-                      month,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                        fontSize: 9,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        month,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ),

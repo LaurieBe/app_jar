@@ -6,7 +6,7 @@ class AppFilterChip extends StatelessWidget {
     required this.selected,
     required this.onSelected,
     this.showCheckmark = false,
-    this.padding = const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    this.padding = const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
     super.key,
   });
 

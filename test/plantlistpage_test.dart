@@ -387,10 +387,6 @@ void main() {
       Theme.of(chipContext).colorScheme.surfaceContainerLowest,
     );
     expect(filterChip.showCheckmark, isFalse);
-    expect(
-      filterChip.padding,
-      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-    );
     expect(filterChip.shape, isNull);
     expect(filterChip.side, BorderSide.none);
     expect(_visiblePlantNames(tester), ['Hosta', 'Oleander', 'Rose']);
@@ -399,7 +395,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_visiblePlantNames(tester), ['Oleander']);
 
-    await tester.tap(find.text('Toutes (3)'));
+    await tester.tap(find.text('Toutes'));
     await tester.pumpAndSettle();
     expect(_visiblePlantNames(tester), ['Hosta', 'Oleander', 'Rose']);
 

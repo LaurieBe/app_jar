@@ -166,10 +166,10 @@ class _PlantListPageState extends State<PlantListPage> {
         slivers: [
           //TITRE//
           SliverAppBar(
-            expandedHeight: _collapseAppBarForSearch ? kToolbarHeight : 160,
+            expandedHeight: _collapseAppBarForSearch ? kToolbarHeight : 100,
             flexibleSpace: FlexibleSpaceBar(
               title: Text('Mes plantes', style: textTheme.headlineMedium),
-              titlePadding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 16),
+              titlePadding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 0),
             ),
           ),
 
@@ -210,7 +210,7 @@ class _PlantListPageState extends State<PlantListPage> {
           // NOMBRE DE PLANTES ET TRI //
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 4, 16, 8),
+              padding: const EdgeInsets.fromLTRB(24, 4, 16, 4),
               child: Row(
                 children: [
                   // NOMBRE DE PLANTES //
@@ -1112,10 +1112,9 @@ class _QuickPlantFilters extends StatelessWidget {
         itemBuilder: (context, index) {
           if (index == 0) {
             return AppFilterChip(
-              label: Text('Toutes ($plantCount)'),
+              label: const Text('Toutes'),
               selected: activeFilterCount == 0,
               showCheckmark: false,
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               onSelected: (_) => onClearFilters(),
             );
           }
@@ -1126,7 +1125,6 @@ class _QuickPlantFilters extends StatelessWidget {
             label: Text(filter.label),
             selected: selectedFilters.contains(filter),
             showCheckmark: false,
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             onSelected: (_) => onFilterToggled(filter),
           );
         },

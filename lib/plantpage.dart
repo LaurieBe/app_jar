@@ -366,7 +366,6 @@ class _DeletePlantButton extends StatelessWidget {
           style: OutlinedButton.styleFrom(
             foregroundColor: Theme.of(context).colorScheme.error,
             side: BorderSide(color: Theme.of(context).colorScheme.error),
-            padding: const EdgeInsets.symmetric(vertical: 14),
           ),
         ),
       ),

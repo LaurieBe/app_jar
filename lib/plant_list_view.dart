@@ -92,10 +92,6 @@ class PlantListSliver extends StatelessWidget {
             plantList: plantList,
             index: index,
             closedChild: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 8,
-              ),
               leading: _PlantListThumbnail(plant: plant),
               title: Text(
                 plant.name,
