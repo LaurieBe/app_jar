@@ -2,6 +2,7 @@ import 'dart:developer';
 import 'dart:ui' show DartPluginRegistrant;
 
 import 'package:app_jar/database_helper.dart';
+import 'package:app_jar/frost_palette.dart';
 import 'package:app_jar/notification_service.dart';
 import 'package:app_jar/weather_formatting.dart';
 import 'package:app_jar/weather_service.dart';
@@ -72,26 +73,37 @@ Future<void> checkFrostRiskAndNotify() async {
 FrostAlertMessage? buildFrostAlertMessage(WeatherForecast forecast) {
   final days = forecast.days.take(_visibleDaysCount).toList();
   WeatherRiskDay? firstRiskDay;
-  var hasHighRisk = false;
+  final levels = <PlantWeatherRiskLevel>[];
   final plantNames = <String>{};
 
   for (final day in days) {
     for (final risk in day.plantRisks) {
       plantNames.add(risk.plantName);
-      hasHighRisk = hasHighRisk || risk.level == PlantWeatherRiskLevel.high;
+      levels.add(risk.level);
       firstRiskDay ??= day;
     }
   }
-  if (firstRiskDay == null || plantNames.isEmpty) return null;
+  final worstLevel = FrostPalette.worstLevel(levels);
+  if (firstRiskDay == null || worstLevel == null || plantNames.isEmpty) {
+    return null;
+  }
 
-  final title = hasHighRisk
-      ? 'Froid à prévoir : plante(s) à protéger'
-      : 'Vigilance au froid sur vos plantes';
+  final count = plantNames.length;
+  final title = switch (worstLevel) {
+    PlantWeatherRiskLevel.extreme => 'Alerte froid extrême',
+    PlantWeatherRiskLevel.high => 'Froid à prévoir : plantes à protéger',
+    PlantWeatherRiskLevel.moderate => 'Vigilance au froid sur vos plantes',
+  };
+  final isProtective =
+      worstLevel == PlantWeatherRiskLevel.high ||
+      worstLevel == PlantWeatherRiskLevel.extreme;
   final body =
-      'Minimale de ${formatWeatherTemperature(firstRiskDay.minimumTemperatureCelsius)} '
+      'Minimale de '
+      '${formatWeatherTemperature(firstRiskDay.minimumTemperatureCelsius)} '
       'prévue ${formatWeatherDay(firstRiskDay.date).toLowerCase()} pour '
-      '${plantNames.length} plante(s) sensible(s).'
-      '${hasHighRisk ? ' Mettez-les à l’abri avant ce jour.' : ''}';
+      '$count plante${count > 1 ? 's' : ''} '
+      'sensible${count > 1 ? 's' : ''}.'
+      '${isProtective ? ' Mettez-les à l’abri avant ce jour.' : ''}';
 
   return FrostAlertMessage(title: title, body: body);
 }

@@ -4,7 +4,7 @@ import 'package:app_jar/plant.dart';
 import 'package:app_jar/weather_settings.dart';
 import 'package:http/http.dart' as http;
 
-enum PlantWeatherRiskLevel { moderate, high }
+enum PlantWeatherRiskLevel { moderate, high, extreme }
 
 class PlantWeatherRisk {
   const PlantWeatherRisk({
@@ -42,12 +42,16 @@ class WeatherForecast {
   const WeatherForecast({
     required this.locationName,
     required this.postalCode,
+    this.latitude,
+    this.longitude,
     required this.days,
     required this.plantsWithoutHardinessCount,
   });
 
   final String locationName;
   final String postalCode;
+  final double? latitude;
+  final double? longitude;
   final List<WeatherRiskDay> days;
   final int plantsWithoutHardinessCount;
 }
@@ -56,6 +60,7 @@ class WeatherService {
   const WeatherService({http.Client? client}) : _client = client;
 
   static const moderateRiskMarginCelsius = 2.0;
+  static const extremeRiskMarginCelsius = 5.0;
   static const _requestTimeout = Duration(seconds: 15);
 
   final http.Client? _client;
@@ -85,7 +90,18 @@ class WeatherService {
 
       for (final plant in monitoredPlants) {
         final threshold = plant.hardinessTemperatureCelsius!;
-        if (minimumTemperature <= threshold) {
+        if (minimumTemperature <=
+            threshold - extremeRiskMarginCelsius) {
+          plantRisks.add(
+            PlantWeatherRisk(
+              plantName: plant.name,
+              hardinessTemperatureCelsius: threshold,
+              level: PlantWeatherRiskLevel.extreme,
+              imageUrl: plant.imageUrl,
+              sourceUrl: plant.sourceUrl,
+            ),
+          );
+        } else if (minimumTemperature <= threshold) {
           plantRisks.add(
             PlantWeatherRisk(
               plantName: plant.name,
@@ -123,6 +139,8 @@ class WeatherService {
     return WeatherForecast(
       locationName: location.name,
       postalCode: normalizedPostalCode,
+      latitude: location.latitude,
+      longitude: location.longitude,
       days: List.unmodifiable(days),
       plantsWithoutHardinessCount: plantsWithoutHardinessCount,
     );

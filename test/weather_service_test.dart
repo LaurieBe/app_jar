@@ -60,6 +60,7 @@ void main() {
           .loadForecast('75001', const [
             Plant(name: 'Rose', hardinessTemperatureCelsius: -8),
             Plant(name: 'Camélia', hardinessTemperatureCelsius: -10),
+            Plant(name: 'Olivier', hardinessTemperatureCelsius: -3),
             Plant(name: 'Plante inconnue'),
           ]);
 
@@ -68,18 +69,27 @@ void main() {
       expect(forecast.days, hasLength(3));
       expect(forecast.days.first.maximumTemperatureCelsius, 1);
       expect(forecast.days.first.weatherCode, 0);
-      expect(forecast.days[0].plantRisks, hasLength(2));
+      expect(forecast.days[0].plantRisks, hasLength(3));
       expect(forecast.days[0].plantRisks[0].level, PlantWeatherRiskLevel.high);
       expect(
         forecast.days[0].plantRisks[1].level,
         PlantWeatherRiskLevel.moderate,
       );
-      expect(forecast.days[1].plantRisks, hasLength(1));
       expect(
-        forecast.days[1].plantRisks.single.level,
+        forecast.days[0].plantRisks[2].level,
+        PlantWeatherRiskLevel.extreme,
+      );
+      expect(forecast.days[1].plantRisks, hasLength(2));
+      expect(
+        forecast.days[1].plantRisks[0].level,
         PlantWeatherRiskLevel.moderate,
       );
-      expect(forecast.days[2].plantRisks, isEmpty);
+      expect(forecast.days[1].plantRisks[1].level, PlantWeatherRiskLevel.high);
+      expect(forecast.days[2].plantRisks, hasLength(1));
+      expect(
+        forecast.days[2].plantRisks.single.level,
+        PlantWeatherRiskLevel.high,
+      );
     },
   );
 
@@ -204,7 +214,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Un coup de froid arrive'), findsOneWidget);
-    expect(find.textContaining('plante(s) sensible(s)'), findsOneWidget);
+    expect(find.textContaining('2 plantes sensibles'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('weather-alert-card')));
     await tester.pumpAndSettle();
 

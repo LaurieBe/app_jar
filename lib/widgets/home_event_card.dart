@@ -29,8 +29,8 @@ class HomeEventCard extends StatelessWidget {
         : colors.onSecondaryContainer;
     final title = isFlowering ? 'Floraisons du moment' : 'Tailles à faire';
     final subtitle = isFlowering
-        ? '$plantCount plante(s) en fleurs'
-        : '$plantCount plante(s) à tailler';
+        ? '$plantCount plante${plantCount > 1 ? 's' : ''} en fleurs'
+        : '$plantCount plante${plantCount > 1 ? 's' : ''} à tailler';
 
     return Card(
       key: ValueKey(isFlowering ? 'home-flowering-card' : 'home-pruning-card'),

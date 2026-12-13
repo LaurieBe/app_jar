@@ -195,8 +195,8 @@ void main() {
 
     expect(find.byKey(const ValueKey('home-flowering-card')), findsOneWidget);
     expect(find.byKey(const ValueKey('home-pruning-card')), findsOneWidget);
-    expect(find.text('2 plante(s) en fleurs'), findsOneWidget);
-    expect(find.text('2 plante(s) à tailler'), findsOneWidget);
+    expect(find.text('2 plantes en fleurs'), findsOneWidget);
+    expect(find.text('2 plantes à tailler'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('home-flowering-card')));
     await tester.pumpAndSettle();

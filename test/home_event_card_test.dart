@@ -22,7 +22,7 @@ void main() {
       ),
     );
     expect(find.text('Floraisons du moment'), findsOneWidget);
-    expect(find.text('3 plante(s) en fleurs'), findsOneWidget);
+    expect(find.text('3 plantes en fleurs'), findsOneWidget);
     expect(find.text('Voir la liste'), findsOneWidget);
     expect(find.byIcon(Icons.local_florist), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('card')));
@@ -42,7 +42,7 @@ void main() {
       ),
     );
     expect(find.text('Tailles à faire'), findsOneWidget);
-    expect(find.text('1 plante(s) à tailler'), findsOneWidget);
+    expect(find.text('1 plante à tailler'), findsOneWidget);
     expect(find.byIcon(Icons.content_cut), findsOneWidget);
   });
 }

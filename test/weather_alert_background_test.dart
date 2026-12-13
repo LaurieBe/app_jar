@@ -57,9 +57,28 @@ void main() {
     final message = buildFrostAlertMessage(forecast);
 
     expect(message, isNotNull);
-    expect(message!.title, 'Froid à prévoir : plante(s) à protéger');
+    expect(message!.title, 'Froid à prévoir : plantes à protéger');
     expect(message.body, contains('Minimale de -3°'));
-    expect(message.body, contains('2 plante(s) sensible(s)'));
+    expect(message.body, contains('2 plantes sensibles'));
+    expect(message.body, contains('Mettez-les à l’abri'));
+  });
+
+  test('builds an extreme message when only extreme risks exist', () {
+    final forecast = _forecast([
+      _day(DateTime(2026, 12, 8), -13, const [
+        PlantWeatherRisk(
+          plantName: 'Olivier',
+          hardinessTemperatureCelsius: -3,
+          level: PlantWeatherRiskLevel.extreme,
+        ),
+      ]),
+    ]);
+
+    final message = buildFrostAlertMessage(forecast);
+
+    expect(message, isNotNull);
+    expect(message!.title, 'Alerte froid extrême');
+    expect(message.body, contains('1 plante sensible'));
     expect(message.body, contains('Mettez-les à l’abri'));
   });
 

@@ -1,3 +1,4 @@
+import 'package:app_jar/frost_palette.dart';
 import 'package:app_jar/plant.dart';
 import 'package:app_jar/weather_alert_page.dart';
 import 'package:app_jar/weather_formatting.dart';
@@ -130,30 +131,26 @@ class _WeatherAlertCardState extends State<WeatherAlertCard> {
   }
 
   /// Contenu de la carte : chaque situation apporte ses textes et sa
-  /// palette (bleu sans alerte, orange en cas d'alerte).
+  /// palette (bleu sans alerte, puis la frost palette par niveau de risque).
   _WeatherCardContent _resolveContent(WeatherForecast forecast) {
     final colors = Theme.of(context).colorScheme;
-    final blue = _WeatherCardStyle(
+    final calm = _WeatherCardStyle(
       background: colors.primaryFixed,
       content: colors.onPrimaryContainer,
-    );
-    final orange = _WeatherCardStyle(
-      background: colors.errorContainer,
-      content: colors.onErrorContainer,
     );
 
     final riskPlants = _sensitivePlants(forecast);
     final firstRiskDay = _firstRiskDay(forecast);
-    final hasHighRisk = riskPlants.any(
-      (risk) => risk.level == PlantWeatherRiskLevel.high,
+    final worstLevel = FrostPalette.worstLevel(
+      riskPlants.map((risk) => risk.level),
     );
     final allPlantsWithoutHardiness =
         widget.plants.isNotEmpty &&
         forecast.plantsWithoutHardinessCount == widget.plants.length;
 
-    if (firstRiskDay == null) {
+    if (firstRiskDay == null || worstLevel == null) {
       return _WeatherCardContent(
-        style: blue,
+        style: calm,
         title: allPlantsWithoutHardiness
             ? 'Rusticité à compléter'
             : 'Pas de gel annoncé',
@@ -164,22 +161,23 @@ class _WeatherAlertCardState extends State<WeatherAlertCard> {
       );
     }
 
+    final palette = FrostPalette.forLevel(colors, worstLevel);
+    final style = _WeatherCardStyle(
+      background: palette.background,
+      content: palette.content,
+    );
+    final count = riskPlants.length;
     final details =
-        '${riskPlants.length} plante(s) sensible(s) · Voir l’alerte';
-    if (hasHighRisk) {
-      return _WeatherCardContent(
-        style: orange,
-        title: 'Un coup de froid arrive',
-        subtitle:
-            'Dès ${formatWeatherDay(firstRiskDay.date).toLowerCase()} · '
-            '${formatWeatherTemperature(firstRiskDay.minimumTemperatureCelsius)}',
-        details: details,
-      );
-    }
-
+        '$count plante${count > 1 ? 's' : ''} '
+        'sensible${count > 1 ? 's' : ''} · Voir l’alerte';
+    final title = switch (worstLevel) {
+      PlantWeatherRiskLevel.extreme => 'Alerte froid extrême',
+      PlantWeatherRiskLevel.high => 'Un coup de froid arrive',
+      PlantWeatherRiskLevel.moderate => 'Froid à surveiller',
+    };
     return _WeatherCardContent(
-      style: orange,
-      title: 'Froid à surveiller',
+      style: style,
+      title: title,
       subtitle:
           'Dès ${formatWeatherDay(firstRiskDay.date).toLowerCase()} · '
           '${formatWeatherTemperature(firstRiskDay.minimumTemperatureCelsius)}',
@@ -278,9 +276,7 @@ class _WeatherAlertCardState extends State<WeatherAlertCard> {
       for (final risk in day.plantRisks) {
         final key = risk.sourceUrl ?? risk.plantName;
         final existing = risksByName[key];
-        if (existing == null ||
-            (risk.level == PlantWeatherRiskLevel.high &&
-                existing.level == PlantWeatherRiskLevel.moderate)) {
+        if (existing == null || risk.level.index > existing.level.index) {
           risksByName[key] = risk;
         }
       }
