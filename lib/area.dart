@@ -21,9 +21,11 @@ class MyAreaPage extends StatelessWidget {
     }
 
     final areas = groupedPlants.entries.toList()
-      ..sort((first, second) => areaLabels[first.key]!
-          .toLowerCase()
-          .compareTo(areaLabels[second.key]!.toLowerCase()));
+      ..sort(
+        (first, second) => areaLabels[first.key]!.toLowerCase().compareTo(
+          areaLabels[second.key]!.toLowerCase(),
+        ),
+      );
 
     return Scaffold(
       appBar: AppBar(title: const Text('Zones')),
@@ -55,8 +57,7 @@ class MyAreaPage extends StatelessWidget {
                   ),
                 );
               },
-              separatorBuilder: (context, index) =>
-                  const SizedBox(height: 8),
+              separatorBuilder: (context, index) => const SizedBox(height: 8),
             ),
     );
   }

@@ -105,7 +105,8 @@ class _WeatherAlertCardState extends State<WeatherAlertCard> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final content = _isLoading ||
+    final content =
+        _isLoading ||
             _needsPostalCode ||
             _errorMessage != null ||
             _forecast == null
@@ -169,7 +170,8 @@ class _WeatherAlertCardState extends State<WeatherAlertCard> {
       return _WeatherCardContent(
         style: orange,
         title: 'Un coup de froid arrive',
-        subtitle: 'Dès ${formatWeatherDay(firstRiskDay.date).toLowerCase()} · '
+        subtitle:
+            'Dès ${formatWeatherDay(firstRiskDay.date).toLowerCase()} · '
             '${formatWeatherTemperature(firstRiskDay.minimumTemperatureCelsius)}',
         details: details,
       );
@@ -178,7 +180,8 @@ class _WeatherAlertCardState extends State<WeatherAlertCard> {
     return _WeatherCardContent(
       style: orange,
       title: 'Froid à surveiller',
-      subtitle: 'Dès ${formatWeatherDay(firstRiskDay.date).toLowerCase()} · '
+      subtitle:
+          'Dès ${formatWeatherDay(firstRiskDay.date).toLowerCase()} · '
           '${formatWeatherTemperature(firstRiskDay.minimumTemperatureCelsius)}',
       details: details,
     );

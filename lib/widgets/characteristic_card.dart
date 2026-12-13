@@ -33,9 +33,9 @@ class CharacteristicCard extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: DefaultTextStyle.of(context)
-                    .style
-                    .apply(fontSizeFactor: 0.7),
+                style: DefaultTextStyle.of(
+                  context,
+                ).style.apply(fontSizeFactor: 0.7),
               ),
               Text(value, style: valueStyle),
             ],

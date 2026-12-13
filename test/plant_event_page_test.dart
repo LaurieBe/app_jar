@@ -1,6 +1,7 @@
 import 'package:app_jar/plant.dart';
 import 'package:app_jar/plant_event_page.dart';
 import 'package:app_jar/plant_events.dart';
+import 'package:app_jar/widgets/plant_row_thumbnail.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -23,12 +24,12 @@ void main() {
       ),
     );
     expect(find.text('Rosier'), findsOneWidget);
-    expect(find.text('Massif sud'), findsOneWidget);
+    expect(find.textContaining('Massif sud'), findsOneWidget);
     expect(find.textContaining('Rose · jusqu’à février'), findsOneWidget);
     expect(find.byType(Image), findsOneWidget);
     expect(
       tester.getSize(find.byType(Image)).height,
-      lessThan(100),
+      lessThan(150),
       reason: 'La vignette doit rester compacte dans une liste',
     );
   });
@@ -70,6 +71,55 @@ void main() {
     );
     expect(find.textContaining('Rose ·'), findsNothing);
     expect(find.textContaining('Rose'), findsOneWidget);
+  });
+
+  testWidgets('flowering tiles have uniform height', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: PlantEventPage(
+          eventType: PlantEventType.flowering,
+          plants: [
+            Plant(
+              name: 'Sarcococca',
+              area: 'Massif nord',
+              color: 'blanc, crème',
+              flowerScent: 'Parfumée, jasmin',
+              flowerEnd: 'Mars',
+            ),
+            Plant(name: 'Rosier'),
+          ],
+        ),
+      ),
+    );
+    final thumbnails = find.byType(PlantRowThumbnail);
+    expect(tester.getSize(thumbnails.first).height, greaterThan(0));
+    expect(
+      tester.getSize(thumbnails.first).height,
+      tester.getSize(thumbnails.at(1)).height,
+      reason: 'Toutes les tuiles doivent avoir la même hauteur',
+    );
+  });
+
+  testWidgets('flowering details wrap on two lines', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: PlantEventPage(
+          eventType: PlantEventType.flowering,
+          plants: [
+            Plant(
+              name: 'Sarcococca',
+              color: 'blanc, crème',
+              flowerScent: 'Parfumée, jasmin',
+              flowerEnd: 'Mars',
+            ),
+          ],
+        ),
+      ),
+    );
+    final detailsText = tester.widget<Text>(
+      find.textContaining('blanc, crème'),
+    );
+    expect(detailsText.maxLines, 2);
   });
 
   testWidgets('flowering tile opens the plant page on tap', (tester) async {

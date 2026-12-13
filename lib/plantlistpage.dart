@@ -418,9 +418,7 @@ class _PlantListPageState extends State<PlantListPage> {
 
   bool _matchesSelectedHeight(Plant plant) {
     if (_filters.heightBands.isEmpty) return true;
-    return _filters.heightBands.any(
-      (band) => _heightBandMatches(band, plant),
-    );
+    return _filters.heightBands.any((band) => _heightBandMatches(band, plant));
   }
 
   bool _matchesSelectedFloweringPeriod(String? floweringPeriod) {
@@ -590,10 +588,7 @@ String _hardinessBandLabel(_PlantHardinessBand band) {
   }
 }
 
-bool _hardinessBandMatches(
-  _PlantHardinessBand band,
-  Plant plant,
-) {
+bool _hardinessBandMatches(_PlantHardinessBand band, Plant plant) {
   final temperature = plant.hardinessTemperatureCelsius;
 
   switch (band) {
@@ -625,10 +620,7 @@ String _heightBandLabel(_PlantHeightBand band) {
   }
 }
 
-bool _heightBandMatches(
-  _PlantHeightBand band,
-  Plant plant,
-) {
+bool _heightBandMatches(_PlantHeightBand band, Plant plant) {
   final minimumMeters = plant.heightMinimumMeters;
   final maximumMeters = plant.heightMaximumMeters;
   if (minimumMeters == null || maximumMeters == null) return false;

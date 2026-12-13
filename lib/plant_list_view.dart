@@ -3,6 +3,7 @@ import 'package:app_jar/plant.dart';
 import 'package:app_jar/plant_data.dart';
 import 'package:app_jar/plantpage.dart';
 import 'package:app_jar/widgets/plant_period_timeline.dart';
+import 'package:app_jar/widgets/plant_row_thumbnail.dart';
 import 'package:flutter/material.dart';
 
 class PlantListView extends StatelessWidget {
@@ -91,73 +92,57 @@ class PlantListSliver extends StatelessWidget {
           return _OpenContainerWrapper(
             plantList: plantList,
             index: index,
-            closedChild: ListTile(
-              leading: _PlantListThumbnail(plant: plant),
-              title: Text(
-                plant.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: subtitleWidgets.isEmpty
-                  ? null
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: subtitleWidgets,
+            closedChild: Stack(
+              children: [
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: 72,
+                  child: PlantRowThumbnail(
+                    key: ValueKey('plant-list-thumbnail-${plant.name}'),
+                    imageUrl: plant.imageUrl,
+                    borderRadius: const BorderRadius.horizontal(
+                      left: Radius.circular(18),
                     ),
-              isThreeLine: subtitleWidgets.length > 1,
-              trailing: trailing,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(84, 12, 12, 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              plant.name,
+                              key: ValueKey('plant-list-title-${plant.name}'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodyLarge,
+                            ),
+                            if (subtitleWidgets.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              ...subtitleWidgets,
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      KeyedSubtree(
+                        key: ValueKey('plant-list-trailing-${plant.name}'),
+                        child: trailing,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           );
         }, childCount: plantList.length),
       ),
-    );
-  }
-}
-
-class _PlantListThumbnail extends StatelessWidget {
-  const _PlantListThumbnail({required this.plant});
-
-  final Plant plant;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final imageUrl = plant.imageUrl?.trim();
-
-    Widget placeholder() {
-      return ColoredBox(
-        color: colors.primaryContainer,
-        child: Center(
-          child: Icon(Icons.eco_outlined, color: colors.primary, size: 28),
-        ),
-      );
-    }
-
-    Widget image() {
-      if (imageUrl == null || imageUrl.isEmpty) return placeholder();
-      final imageUri = Uri.tryParse(imageUrl);
-      if (imageUri == null ||
-          !const {'http', 'https'}.contains(imageUri.scheme) ||
-          imageUri.host.isEmpty) {
-        return placeholder();
-      }
-
-      return Image.network(
-        imageUrl,
-        fit: BoxFit.cover,
-        cacheWidth: 168,
-        filterQuality: FilterQuality.low,
-        loadingBuilder: (context, child, loadingProgress) =>
-            loadingProgress == null ? child : placeholder(),
-        errorBuilder: (context, error, stackTrace) => placeholder(),
-      );
-    }
-
-    return ClipRRect(
-      key: ValueKey('plant-list-thumbnail-${plant.name}'),
-      borderRadius: BorderRadius.circular(12),
-      child: SizedBox(width: 56, height: 56, child: image()),
     );
   }
 }
@@ -171,10 +156,11 @@ class _PlantHardinessLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hardiness = (plant.hardinessLabel?.isNotEmpty == true
-            ? plant.hardinessLabel
-            : plant.hardiness)
-        ?.trim();
+    final hardiness =
+        (plant.hardinessLabel?.isNotEmpty == true
+                ? plant.hardinessLabel
+                : plant.hardiness)
+            ?.trim();
     final hasHardiness = hardiness != null && hardiness.isNotEmpty;
 
     return SizedBox(

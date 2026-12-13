@@ -67,9 +67,9 @@ class _AdminPageState extends State<AdminPage> {
     try {
       await WeatherSettings.savePostalCode(_postalCodeController.text);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Code postal enregistré.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Code postal enregistré.')));
     } on FormatException catch (error) {
       if (!mounted) return;
       setState(() {

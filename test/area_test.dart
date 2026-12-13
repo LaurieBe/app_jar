@@ -24,13 +24,12 @@ void main() {
     expect(find.text('Sans zone'), findsNothing);
   });
 
-  testWidgets('shows an honest empty state when no plant has an area',
-      (tester) async {
+  testWidgets('shows an honest empty state when no plant has an area', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       const MaterialApp(
-        home: MyAreaPage(
-          plantList: [Plant(name: 'Rose')],
-        ),
+        home: MyAreaPage(plantList: [Plant(name: 'Rose')]),
       ),
     );
 

@@ -4,6 +4,7 @@ import 'package:app_jar/weather_formatting.dart';
 import 'package:app_jar/weather_icons.dart';
 import 'package:app_jar/weather_service.dart';
 import 'package:app_jar/weather_settings.dart';
+import 'package:app_jar/widgets/plant_row_thumbnail.dart';
 import 'package:flutter/material.dart';
 
 class WeatherAlertPage extends StatefulWidget {
@@ -439,85 +440,61 @@ class _PlantAlertCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: SizedBox(
-                  width: 58,
-                  height: 58,
-                  child: imageUrl == null || imageUrl.isEmpty
-                      ? ColoredBox(
-                          color: colors.primaryContainer,
-                          child: Icon(
-                            Icons.eco_outlined,
-                            color: colors.primary,
-                          ),
-                        )
-                      : Image.network(
-                          imageUrl,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) {
-                            return ColoredBox(
-                              color: colors.primaryContainer,
-                              child: Icon(
-                                Icons.eco_outlined,
-                                color: colors.primary,
-                              ),
-                            );
-                          },
-                        ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      risk.plantName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Sensible sous '
-                      '${formatWeatherTemperature(risk.hardinessTemperatureCelsius)}',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Icon(
-                          isHighRisk ? Icons.home_outlined : Icons.visibility,
-                          size: 14,
-                          color: isHighRisk ? colors.primary : colors.tertiary,
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            isHighRisk
-                                ? 'À mettre à l’abri dès '
-                                      '${formatWeatherDay(alert.date).toLowerCase()}'
-                                : 'À surveiller dès '
-                                      '${formatWeatherDay(alert.date).toLowerCase()}',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: isHighRisk
-                                  ? colors.primary
-                                  : colors.tertiary,
-                            ),
+        child: Stack(
+          children: [
+            Positioned(
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: 72,
+              child: PlantRowThumbnail(imageUrl: imageUrl),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(84, 10, 12, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    risk.plantName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Sensible sous '
+                    '${formatWeatherTemperature(risk.hardinessTemperatureCelsius)}',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Icon(
+                        isHighRisk ? Icons.home_outlined : Icons.visibility,
+                        size: 14,
+                        color: isHighRisk ? colors.primary : colors.tertiary,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          isHighRisk
+                              ? 'À mettre à l’abri dès '
+                                    '${formatWeatherDay(alert.date).toLowerCase()}'
+                              : 'À surveiller dès '
+                                    '${formatWeatherDay(alert.date).toLowerCase()}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: isHighRisk
+                                ? colors.primary
+                                : colors.tertiary,
                           ),
                         ),
-                      ],
-                    ),
-                  ],
-                ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

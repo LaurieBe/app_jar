@@ -57,10 +57,11 @@ class SplitButton<T> extends StatelessWidget {
                       SizedBox(width: isSmall ? 6 : 8),
                       Text(
                         label,
-                        style: (isSmall
-                                ? Theme.of(context).textTheme.labelMedium
-                                : Theme.of(context).textTheme.labelLarge)
-                            ?.copyWith(color: colors.onPrimaryContainer),
+                        style:
+                            (isSmall
+                                    ? Theme.of(context).textTheme.labelMedium
+                                    : Theme.of(context).textTheme.labelLarge)
+                                ?.copyWith(color: colors.onPrimaryContainer),
                       ),
                     ],
                   ),
@@ -68,11 +69,7 @@ class SplitButton<T> extends StatelessWidget {
               ),
             ),
           ),
-          Container(
-            width: 1,
-            height: isSmall ? 22 : 28,
-            color: colors.primary,
-          ),
+          Container(width: 1, height: isSmall ? 22 : 28, color: colors.primary),
           PopupMenuButton<T>(
             tooltip: menuTooltip,
             initialValue: selectedValue,

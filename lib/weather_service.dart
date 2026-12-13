@@ -129,17 +129,13 @@ class WeatherService {
   }
 
   Future<_WeatherLocation> _findLocation(String postalCode) async {
-    final uri = Uri.https(
-      'geocoding-api.open-meteo.com',
-      '/v1/search',
-      {
-        'name': postalCode,
-        'count': '20',
-        'language': 'fr',
-        'format': 'json',
-        'countryCode': 'FR',
-      },
-    );
+    final uri = Uri.https('geocoding-api.open-meteo.com', '/v1/search', {
+      'name': postalCode,
+      'count': '20',
+      'language': 'fr',
+      'format': 'json',
+      'countryCode': 'FR',
+    });
     final response = await _get(uri);
     if (response.statusCode != 200) {
       throw FormatException(
@@ -182,17 +178,13 @@ class WeatherService {
     double latitude,
     double longitude,
   ) async {
-    final uri = Uri.https(
-      'api.open-meteo.com',
-      '/v1/forecast',
-      {
-        'latitude': latitude.toString(),
-        'longitude': longitude.toString(),
-        'daily': 'temperature_2m_min,temperature_2m_max,weather_code',
-        'forecast_days': '7',
-        'timezone': 'auto',
-      },
-    );
+    final uri = Uri.https('api.open-meteo.com', '/v1/forecast', {
+      'latitude': latitude.toString(),
+      'longitude': longitude.toString(),
+      'daily': 'temperature_2m_min,temperature_2m_max,weather_code',
+      'forecast_days': '7',
+      'timezone': 'auto',
+    });
     final response = await _get(uri);
     if (response.statusCode != 200) {
       throw FormatException(

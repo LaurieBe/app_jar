@@ -78,8 +78,7 @@ FrostAlertMessage? buildFrostAlertMessage(WeatherForecast forecast) {
   for (final day in days) {
     for (final risk in day.plantRisks) {
       plantNames.add(risk.plantName);
-      hasHighRisk =
-          hasHighRisk || risk.level == PlantWeatherRiskLevel.high;
+      hasHighRisk = hasHighRisk || risk.level == PlantWeatherRiskLevel.high;
       firstRiskDay ??= day;
     }
   }

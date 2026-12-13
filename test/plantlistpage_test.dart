@@ -148,36 +148,30 @@ void main() {
     final listColors = Theme.of(
       tester.element(find.byKey(const ValueKey('flowering-month-6'))),
     ).colorScheme;
-    expect(
-      (juneBar.decoration! as BoxDecoration).color,
-      listColors.primary,
-    );
+    expect((juneBar.decoration! as BoxDecoration).color, listColors.primary);
     expect(
       (novemberBar.decoration! as BoxDecoration).color,
       listColors.surfaceContainerHigh,
     );
     expect(find.text('Rustique (-20°C)'), findsOneWidget);
     final monsteraTrailing = tester
-        .widget<ListTile>(
-          find.ancestor(
-            of: find.text('Monstera'),
-            matching: find.byType(ListTile),
-          ),
+        .widget<KeyedSubtree>(
+          find.byKey(const ValueKey('plant-list-trailing-Monstera')),
         )
-        .trailing!;
+        .child;
     expect(tester.getSize(find.byWidget(monsteraTrailing)).width, 56.0);
     expect(
-      find.descendant(of: find.byWidget(monsteraTrailing), matching: find.text('Rustique (-20°C)')),
+      find.descendant(
+        of: find.byWidget(monsteraTrailing),
+        matching: find.text('Rustique (-20°C)'),
+      ),
       findsNothing,
     );
     final hostaTrailing = tester
-        .widget<ListTile>(
-          find.ancestor(
-            of: find.text('Hosta'),
-            matching: find.byType(ListTile),
-          ),
+        .widget<KeyedSubtree>(
+          find.byKey(const ValueKey('plant-list-trailing-Hosta')),
         )
-        .trailing!;
+        .child;
     expect(tester.getSize(find.byWidget(hostaTrailing)).width, 56.0);
     expect(
       find.descendant(
@@ -219,10 +213,7 @@ void main() {
     expect(focusNode.hasFocus, isTrue);
     expect(tester.testTextInput.isVisible, isTrue);
 
-    final roseTile = find.ancestor(
-      of: find.text('Rose'),
-      matching: find.byType(ListTile),
-    );
+    final roseTile = find.byKey(const ValueKey('plant-list-title-Rose'));
     await tester.tap(roseTile);
     await tester.pumpAndSettle();
 
@@ -288,10 +279,7 @@ void main() {
     expect(_visiblePlantNames(tester), ['Rose']);
     final onlineSearchButton = find.text('Lancer une recherche en ligne');
     expect(onlineSearchButton, findsOneWidget);
-    final roseTile = find.ancestor(
-      of: find.text('Rose'),
-      matching: find.byType(ListTile),
-    );
+    final roseTile = find.byKey(const ValueKey('plant-list-title-Rose'));
     expect(
       tester.getTopLeft(onlineSearchButton).dy,
       greaterThan(tester.getBottomLeft(roseTile).dy),
@@ -375,9 +363,7 @@ void main() {
       ),
     ];
     await tester.pumpWidget(
-      MaterialApp(
-        home: PlantListPage(plantList: plants, currentMonth: 6),
-      ),
+      MaterialApp(home: PlantListPage(plantList: plants, currentMonth: 6)),
     );
 
     final chipContext = tester.element(find.byType(FilterChip).first);
@@ -406,7 +392,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('quick-filter-pruning')));
     await tester.pumpAndSettle();
     expect(_visiblePlantNames(tester), isEmpty);
-    expect(find.text('Aucune plante ne correspond aux filtres.'), findsOneWidget);
+    expect(
+      find.text('Aucune plante ne correspond aux filtres.'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byKey(const ValueKey('quick-filter-pruning')));
     await tester.pumpAndSettle();
@@ -746,8 +735,18 @@ Future<void> _applyFilters(WidgetTester tester) async {
 }
 
 List<String> _visiblePlantNames(WidgetTester tester) {
+  const titleKeyPrefix = 'plant-list-title-';
   return tester
-      .widgetList<ListTile>(find.byType(ListTile))
-      .map((tile) => (tile.title! as Text).data!)
+      .widgetList<Text>(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Text &&
+              widget.key is ValueKey<String> &&
+              (widget.key! as ValueKey<String>).value.startsWith(
+                titleKeyPrefix,
+              ),
+        ),
+      )
+      .map((text) => text.data!)
       .toList();
 }

@@ -159,10 +159,7 @@ class _OnlinePlantSearchResultsState extends State<OnlinePlantSearchResults> {
     if (widget.candidates.isEmpty) {
       const emptyState = Center(child: Text('Aucun résultat trouvé.'));
       return widget.embedded
-          ? const Padding(
-              padding: EdgeInsets.all(24),
-              child: emptyState,
-            )
+          ? const Padding(padding: EdgeInsets.all(24), child: emptyState)
           : const Scaffold(body: emptyState);
     }
 

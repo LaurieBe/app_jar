@@ -2,6 +2,7 @@ import 'package:animations/animations.dart';
 import 'package:app_jar/plant.dart';
 import 'package:app_jar/plant_events.dart';
 import 'package:app_jar/plantpage.dart';
+import 'package:app_jar/widgets/plant_row_thumbnail.dart';
 import 'package:flutter/material.dart';
 
 const _monthNames = [
@@ -109,75 +110,78 @@ class _PlantEventTile extends StatelessWidget {
         ? _floweringDetailsLine(plant)
         : null;
 
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (imageUrl != null && imageUrl.isNotEmpty) ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: SizedBox(
-                width: 56,
-                height: 56,
-                child: Image.network(
-                  imageUrl,
-                  fit: BoxFit.cover,
-                  cacheWidth: 112,
-                  filterQuality: FilterQuality.low,
-                  errorBuilder: (context, error, stackTrace) {
-                    return const Center(
-                      child: Icon(Icons.image_not_supported_outlined),
-                    );
-                  },
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-          ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  plant.name,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (area != null && area.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      area,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                if (floweringDetails != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      floweringDetails,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                if (pruningDescription != null && pruningDescription.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      pruningDescription,
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  ),
-              ],
+    // Zone + détails fusionnés sur 2 lignes fixes (bodySmall) : toutes les
+    // tuiles de floraison ont la même hauteur, le surplus est ellipsé.
+    final bodySmallStyle = theme.textTheme.bodySmall;
+    final subtitleLineHeight =
+        (bodySmallStyle?.fontSize ?? 12) * (bodySmallStyle?.height ?? 1.333);
+    final description = [
+      if (area != null && area.isNotEmpty) area,
+      if (floweringDetails != null && floweringDetails.isNotEmpty)
+        floweringDetails,
+    ].join('\n');
+
+    return Stack(
+      children: [
+        Positioned(
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: 72,
+          child: PlantRowThumbnail(
+            imageUrl: imageUrl,
+            borderRadius: const BorderRadius.horizontal(
+              left: Radius.circular(14),
             ),
           ),
-        ],
-      ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(84, 14, 16, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                plant.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (showFloweringDetails)
+                SizedBox(
+                  height: (subtitleLineHeight * 2).ceilToDouble(),
+                  child: Text(
+                    description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: bodySmallStyle?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                )
+              else if (area != null && area.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    area,
+                    style: bodySmallStyle?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              if (pruningDescription != null && pruningDescription.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    pruningDescription,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
