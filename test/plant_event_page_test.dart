@@ -33,6 +33,45 @@ void main() {
     );
   });
 
+  testWidgets('flowering tile shows scent between colour and end of bloom', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: PlantEventPage(
+          eventType: PlantEventType.flowering,
+          plants: [
+            Plant(
+              name: 'Sarcococca',
+              color: 'blanc, crème',
+              flowerScent: 'Parfumée, jasmin',
+              flowerEnd: 'Mars',
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(
+      find.textContaining('blanc, crème · Parfumée, jasmin · jusqu’à mars'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('flowering tile without scent omits it from details', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: PlantEventPage(
+          eventType: PlantEventType.flowering,
+          plants: [Plant(name: 'Rosier', color: 'Rose')],
+        ),
+      ),
+    );
+    expect(find.textContaining('Rose ·'), findsNothing);
+    expect(find.textContaining('Rose'), findsOneWidget);
+  });
+
   testWidgets('flowering tile opens the plant page on tap', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(

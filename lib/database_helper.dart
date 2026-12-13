@@ -86,6 +86,7 @@ class DatabaseHelper {
       },
     );
     await _ensureImageUrlColumn(db);
+    await _ensureParfumColumn(db);
     await _ensureNormalizedPlantColumns(db);
     return db;
   }
@@ -94,6 +95,13 @@ class DatabaseHelper {
     final columns = await db.rawQuery('PRAGMA table_info(plantes)');
     if (!columns.any((column) => column['name'] == 'image_url')) {
       await db.execute('ALTER TABLE plantes ADD COLUMN image_url TEXT');
+    }
+  }
+
+  Future<void> _ensureParfumColumn(Database db) async {
+    final columns = await db.rawQuery('PRAGMA table_info(plantes)');
+    if (!columns.any((column) => column['name'] == 'parfum')) {
+      await db.execute('ALTER TABLE plantes ADD COLUMN parfum TEXT');
     }
   }
 
@@ -182,9 +190,7 @@ class DatabaseHelper {
           watering: map['humidite_sol'],
           hardiness: map['rusticite'],
           hardinessLabel: map['rusticite_label'],
-          hardinessTemperatureCelsius: _parseDouble(
-            map['rusticite_celsius'],
-          ),
+          hardinessTemperatureCelsius: _parseDouble(map['rusticite_celsius']),
           floweringPeriod: map['periode_floraison'],
           inflorescenceType: map['type_inflorescence'],
           persistence: map['persistance_feuillage'],
@@ -195,6 +201,7 @@ class DatabaseHelper {
           pruningPeriod: map['periode_taille'],
           area: null,
           color: map['couleur_fleur'],
+          flowerScent: map['parfum'],
           flowerBegin: null,
           flowerEnd: null,
           fruitBegin: null,
@@ -231,6 +238,7 @@ class DatabaseHelper {
       'largeur': normalizedPlant.width,
       'croissance': normalizedPlant.growth,
       'couleur_fleur': normalizedPlant.color,
+      'parfum': normalizedPlant.flowerScent,
       'periode_floraison': normalizedPlant.floweringPeriod,
       'type_inflorescence': normalizedPlant.inflorescenceType,
       'persistance_feuillage': normalizedPlant.persistence,
@@ -253,11 +261,7 @@ class DatabaseHelper {
 
   Future<bool> deletePlantBySourceUrl(String sourceUrl) async {
     if (sourceUrl.trim().isEmpty) {
-      throw ArgumentError.value(
-        sourceUrl,
-        'sourceUrl',
-        'Une URL est requise.',
-      );
+      throw ArgumentError.value(sourceUrl, 'sourceUrl', 'Une URL est requise.');
     }
 
     final db = await database;

@@ -3,6 +3,14 @@ import 'package:app_jar/plant_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('keeps the flower scent during normalization', () {
+    final plant = PlantDataNormalizer.normalize(
+      const Plant(name: 'Magnolia', flowerScent: 'Parfumé'),
+    );
+
+    expect(plant.flowerScent, 'Parfumé');
+  });
+
   test('normalizes dimensions and stores meter ranges for filtering', () {
     final plant = PlantDataNormalizer.normalize(
       const Plant(

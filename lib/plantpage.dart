@@ -114,6 +114,7 @@ class MyPlantCaracteristics extends StatelessWidget {
           _PlantField('Persistance', plant.persistence),
           _PlantField('Couleur du feuillage', plant.foliageColor),
           _PlantField('Couleur des fleurs', plant.color),
+          _PlantField('Parfum', plant.flowerScent),
           if (timelineMonths.isEmpty)
             _PlantField('Période de floraison', plant.floweringPeriod),
           _PlantField('Début de floraison', plant.flowerBegin),

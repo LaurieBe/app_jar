@@ -163,6 +163,7 @@ class PlantDataNormalizer {
       pruningPeriod: plant.pruningPeriod,
       area: plant.area,
       color: plant.color,
+      flowerScent: plant.flowerScent,
       flowerBegin: plant.flowerBegin,
       flowerEnd: plant.flowerEnd,
       fruitEnd: plant.fruitEnd,

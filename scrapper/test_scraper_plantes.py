@@ -118,5 +118,80 @@ class PlantImageTests(unittest.TestCase):
         self.assertIsNone(plant["image_url"])
 
 
+class PlantScentTests(unittest.TestCase):
+    def test_extracts_flower_scent_from_plant_page(self):
+        response = Mock()
+        response.text = """
+            <html>
+              <body>
+                <main>
+                  <div id="description">
+                    <div class="u-alternate-rows">
+                      <span>Parfum de la fleur</span><span>Parfumé</span>
+                    </div>
+                  </div>
+                </main>
+              </body>
+            </html>
+        """
+
+        with patch("scraper_plantes.requests.get", return_value=response):
+            plant = scraper_fiche(
+                "https://www.promessedefleurs.com/magnolia.html",
+            )
+
+        self.assertEqual(plant["parfum"], "Parfumé")
+
+    def test_extracts_scent_from_short_parfum_label(self):
+        response = Mock()
+        response.text = """
+            <html>
+              <body>
+                <main>
+                  <div id="description">
+                    <div class="u-alternate-rows">
+                      <span>Parfum</span><span>Parfumée, jasmin</span>
+                    </div>
+                  </div>
+                </main>
+              </body>
+            </html>
+        """
+
+        with patch("scraper_plantes.requests.get", return_value=response):
+            plant = scraper_fiche(
+                "https://www.promessedefleurs.com/sarcococca.html",
+            )
+
+        self.assertEqual(plant["parfum"], "Parfumée, jasmin")
+
+    def test_keeps_scent_none_when_page_has_no_scent_section(self):
+        response = Mock()
+        response.text = """
+            <html>
+              <body><h1>Magnolia étoilé</h1></body>
+            </html>
+        """
+
+        with patch("scraper_plantes.requests.get", return_value=response):
+            plant = scraper_fiche(
+                "https://www.promessedefleurs.com/magnolia.html",
+            )
+
+        self.assertIsNone(plant["parfum"])
+
+    def test_adds_scent_column_to_existing_catalogue_database(self):
+        connection = sqlite3.connect(":memory:")
+        connection.execute("CREATE TABLE plantes (id INTEGER PRIMARY KEY)")
+
+        initialiser_base(connection)
+
+        columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(plantes)")
+        }
+        self.assertIn("parfum", columns)
+        connection.close()
+
+
 if __name__ == "__main__":
     unittest.main()

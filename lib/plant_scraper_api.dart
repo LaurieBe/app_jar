@@ -33,9 +33,7 @@ class PlantScraperApi {
 
   Future<PlantScraperSearchStatus> startSearch(String query) async {
     final response = await _request(
-      () async => _client.post(
-        await _uri('/search', {'q': query.trim()}),
-      ),
+      () async => _client.post(await _uri('/search', {'q': query.trim()})),
       expectedStatusCode: 202,
       timeoutMessage:
           'Aucune confirmation de l’API après 8 secondes. Vérifie '
@@ -65,9 +63,7 @@ class PlantScraperApi {
   }
 
   Future<List<Plant>> search(String query) async {
-    final response = await _get(
-      await _uri('/search', {'q': query.trim()}),
-    );
+    final response = await _get(await _uri('/search', {'q': query.trim()}));
     return _parsePlants(jsonDecode(response.body));
   }
 
@@ -109,28 +105,29 @@ class PlantScraperApi {
 
       return PlantDataNormalizer.normalize(
         Plant(
-        name: name,
-        scientificName: _asText(record['nom_latin']),
-        sourceUrl: _asText(record['url']),
-        imageUrl: _asText(record['image_url']),
-        heightDescription: _asText(record['hauteur']),
-        width: _asText(record['largeur']),
-        growth: _asText(record['croissance']),
-        exposure: _asText(record['exposition']),
-        hardiness: _asText(record['rusticite']),
-        ph: _asText(record['ph_sol']),
-        soil: _asText(record['type_sol']),
-        color: _asText(record['couleur_fleur']),
-        floweringPeriod: _asText(record['periode_floraison']),
-        inflorescenceType: _asText(record['type_inflorescence']),
-        persistence: _asText(record['persistance_feuillage']),
-        foliageColor: _asText(record['couleur_feuillage']),
-        plantingPeriod: _asText(record['periode_plantation']),
-        watering: _asText(record['humidite_sol']),
-        pruning: _asText(record['taille']),
-        pruningDescription: _asText(record['desc_taille']),
-        pruningPeriod: _asText(record['periode_taille']),
-        comment: _asText(record['description']),
+          name: name,
+          scientificName: _asText(record['nom_latin']),
+          sourceUrl: _asText(record['url']),
+          imageUrl: _asText(record['image_url']),
+          heightDescription: _asText(record['hauteur']),
+          width: _asText(record['largeur']),
+          growth: _asText(record['croissance']),
+          exposure: _asText(record['exposition']),
+          hardiness: _asText(record['rusticite']),
+          ph: _asText(record['ph_sol']),
+          soil: _asText(record['type_sol']),
+          color: _asText(record['couleur_fleur']),
+          flowerScent: _asText(record['parfum']),
+          floweringPeriod: _asText(record['periode_floraison']),
+          inflorescenceType: _asText(record['type_inflorescence']),
+          persistence: _asText(record['persistance_feuillage']),
+          foliageColor: _asText(record['couleur_feuillage']),
+          plantingPeriod: _asText(record['periode_plantation']),
+          watering: _asText(record['humidite_sol']),
+          pruning: _asText(record['taille']),
+          pruningDescription: _asText(record['desc_taille']),
+          pruningPeriod: _asText(record['periode_taille']),
+          comment: _asText(record['description']),
         ),
       );
     }).toList();
@@ -241,7 +238,6 @@ class PlantScraperApi {
   }
 
   String? _asText(dynamic value) => value?.toString();
-
 }
 
 class PlantScraperSearchStatus {

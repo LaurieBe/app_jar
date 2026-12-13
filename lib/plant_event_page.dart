@@ -181,13 +181,15 @@ class _PlantEventTile extends StatelessWidget {
     );
   }
 
-  /// Ligne « Rose · jusqu'à février » : couleur des fleurs puis fin de
-  /// floraison, chaque information seulement si elle est connue.
+  /// Ligne « Rose · Parfumé · jusqu'à février » : couleur des fleurs, parfum
+  /// puis fin de floraison, chaque information seulement si elle est connue.
   String? _floweringDetailsLine(Plant plant) {
     final color = plant.color?.trim();
+    final scent = plant.flowerScent?.trim();
     final endLabel = _floweringEndLabel(plant);
     final parts = [
       if (color != null && color.isNotEmpty) color,
+      if (scent != null && scent.isNotEmpty) scent,
       if (endLabel != null) endLabel,
     ];
     return parts.isEmpty ? null : parts.join(' · ');

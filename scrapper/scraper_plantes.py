@@ -184,6 +184,7 @@ def scraper_fiche(url: str) -> dict | None:
         "largeur":              ["largeur à maturité"],
         "croissance":           ["croissance"],
         "couleur_fleur":        ["fleur de couleur"],
+        "parfum":               ["parfum"],
         "periode_floraison":    ["période de floraison"],
         "type_inflorescence":   ["inflorescence"],
         "persistance_feuillage":["persistance feuillage"],
@@ -316,6 +317,7 @@ def initialiser_base(conn: sqlite3.Connection):
             desc_taille        TEXT,
             periode_taille     TEXT,
             description        TEXT,
+            parfum             TEXT,
             image_url          TEXT,
             date_scraping      TEXT DEFAULT CURRENT_TIMESTAMP
         )
@@ -325,6 +327,8 @@ def initialiser_base(conn: sqlite3.Connection):
     }
     if "image_url" not in columns:
         conn.execute("ALTER TABLE plantes ADD COLUMN image_url TEXT")
+    if "parfum" not in columns:
+        conn.execute("ALTER TABLE plantes ADD COLUMN parfum TEXT")
     conn.commit()
     print("  [OK] Base SQLite initialisée")
 
@@ -350,7 +354,7 @@ def sauvegarder_en_base(df: pd.DataFrame, db_path: str):
             "periode_plantation", "rusticite", "exposition",
             "ph_sol", "type_sol", "humidite_sol",
             "taille", "desc_taille", "periode_taille",
-            "description", "image_url"
+            "description", "parfum", "image_url"
         ]
 
         valeurs = {col: data.get(col) for col in colonnes}

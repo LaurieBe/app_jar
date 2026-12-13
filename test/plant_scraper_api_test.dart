@@ -137,6 +137,7 @@ void main() {
                 'https://www.promessedefleurs.com/images/magnolia-thumb.jpg',
             'nom_complet': 'Magnolia étoilé',
             'nom_latin': 'Magnolia stellata',
+            'parfum': 'Parfumé',
           }),
           200,
           headers: {'content-type': 'application/json'},
@@ -153,6 +154,7 @@ void main() {
       plant.imageUrl,
       'https://www.promessedefleurs.com/images/magnolia-thumb.jpg',
     );
+    expect(plant.flowerScent, 'Parfumé');
   });
 
   test('search sends the query and maps scraper results to plants', () async {

@@ -6,6 +6,35 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('shows the flower scent in the flowering section', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final scentedPlant = PlantDataNormalizer.normalize(
+      const Plant(name: 'Rosier', flowerScent: 'Parfumé'),
+    );
+    final unscentedPlant = PlantDataNormalizer.normalize(
+      const Plant(name: 'Lavande'),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: MyPlantPage(plantList: [scentedPlant], index: 0)),
+    );
+
+    expect(find.text('Parfum'), findsOneWidget);
+    expect(find.text('Parfumé'), findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(home: MyPlantPage(plantList: [unscentedPlant], index: 0)),
+    );
+
+    expect(find.text('Parfum'), findsNothing);
+  });
+
   testWidgets('plant details show grouped information above the system inset', (
     tester,
   ) async {

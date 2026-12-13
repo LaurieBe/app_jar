@@ -23,6 +23,7 @@ class Plant {
     this.pruning,
     this.pruningDescription,
     this.pruningPeriod,
+    this.flowerScent,
     this.area,
     this.color,
     this.flowerBegin,
@@ -67,6 +68,7 @@ class Plant {
   final String? pruning;
   final String? pruningDescription;
   final String? pruningPeriod;
+  final String? flowerScent;
   final String? hardiness;
   final String? area;
   final String? color;
