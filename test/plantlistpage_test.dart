@@ -115,6 +115,12 @@ void main() {
       find.descendant(of: photoThumbnail, matching: find.byType(Image)),
       findsOneWidget,
     );
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('plant-list-title-Monstera')))
+          .maxLines,
+      2,
+    );
 
     final placeholderThumbnail = find.byKey(
       const ValueKey('plant-list-thumbnail-Hosta'),

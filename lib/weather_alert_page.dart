@@ -440,61 +440,58 @@ class _PlantAlertCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Stack(
-          children: [
-            Positioned(
-              left: 0,
-              top: 0,
-              bottom: 0,
-              width: 72,
-              child: PlantRowThumbnail(imageUrl: imageUrl),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(84, 10, 12, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    risk.plantName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Sensible sous '
-                    '${formatWeatherTemperature(risk.hardinessTemperatureCelsius)}',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Icon(
-                        isHighRisk ? Icons.home_outlined : Icons.visibility,
-                        size: 14,
-                        color: isHighRisk ? colors.primary : colors.tertiary,
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          isHighRisk
-                              ? 'À mettre à l’abri dès '
-                                    '${formatWeatherDay(alert.date).toLowerCase()}'
-                              : 'À surveiller dès '
-                                    '${formatWeatherDay(alert.date).toLowerCase()}',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: isHighRisk
-                                ? colors.primary
-                                : colors.tertiary,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              PlantRowThumbnail(imageUrl: imageUrl),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      risk.plantName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Sensible sous '
+                      '${formatWeatherTemperature(risk.hardinessTemperatureCelsius)}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Icon(
+                          isHighRisk ? Icons.home_outlined : Icons.visibility,
+                          size: 14,
+                          color: isHighRisk ? colors.primary : colors.tertiary,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            isHighRisk
+                                ? 'À mettre à l’abri dès '
+                                      '${formatWeatherDay(alert.date).toLowerCase()}'
+                                : 'À surveiller dès '
+                                      '${formatWeatherDay(alert.date).toLowerCase()}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: isHighRisk
+                                  ? colors.primary
+                                  : colors.tertiary,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

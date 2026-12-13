@@ -92,53 +92,41 @@ class PlantListSliver extends StatelessWidget {
           return _OpenContainerWrapper(
             plantList: plantList,
             index: index,
-            closedChild: Stack(
-              children: [
-                Positioned(
-                  left: 0,
-                  top: 0,
-                  bottom: 0,
-                  width: 72,
-                  child: PlantRowThumbnail(
+            closedChild: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Row(
+                children: [
+                  PlantRowThumbnail(
                     key: ValueKey('plant-list-thumbnail-${plant.name}'),
                     imageUrl: plant.imageUrl,
-                    borderRadius: const BorderRadius.horizontal(
-                      left: Radius.circular(18),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          plant.name,
+                          key: ValueKey('plant-list-title-${plant.name}'),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodyLarge,
+                        ),
+                        if (subtitleWidgets.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          ...subtitleWidgets,
+                        ],
+                      ],
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(84, 12, 12, 12),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              plant.name,
-                              key: ValueKey('plant-list-title-${plant.name}'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodyLarge,
-                            ),
-                            if (subtitleWidgets.isNotEmpty) ...[
-                              const SizedBox(height: 4),
-                              ...subtitleWidgets,
-                            ],
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      KeyedSubtree(
-                        key: ValueKey('plant-list-trailing-${plant.name}'),
-                        child: trailing,
-                      ),
-                    ],
+                  const SizedBox(width: 12),
+                  KeyedSubtree(
+                    key: ValueKey('plant-list-trailing-${plant.name}'),
+                    child: trailing,
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           );
         }, childCount: plantList.length),

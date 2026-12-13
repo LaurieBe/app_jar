@@ -111,11 +111,8 @@ class _PlantEventTile extends StatelessWidget {
         ? _floweringDetailsLine(plant)
         : null;
 
-    // Zone + détails fusionnés sur 2 lignes fixes (bodySmall) : toutes les
-    // tuiles de floraison ont la même hauteur, le surplus est ellipsé.
+    // Zone + détails fusionnés sur 2 lignes maximum (bodySmall), ellipsées.
     final bodySmallStyle = theme.textTheme.bodySmall;
-    final subtitleLineHeight =
-        (bodySmallStyle?.fontSize ?? 12) * (bodySmallStyle?.height ?? 1.333);
     final description = [
       if (area != null && area.isNotEmpty) area,
       if (floweringDetails != null && floweringDetails.isNotEmpty)
@@ -126,21 +123,13 @@ class _PlantEventTile extends StatelessWidget {
     // côté du titre, descriptif complet sur toute la largeur en dessous.
     if (showPruningAdvice) {
       return Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                SizedBox(
-                  width: 56,
-                  height: 56,
-                  child: PlantRowThumbnail(
-                    imageUrl: imageUrl,
-                    width: 56,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
+                PlantRowThumbnail(imageUrl: imageUrl),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -191,59 +180,42 @@ class _PlantEventTile extends StatelessWidget {
       );
     }
 
-    return Stack(
-      children: [
-        Positioned(
-          left: 0,
-          top: 0,
-          bottom: 0,
-          width: 72,
-          child: PlantRowThumbnail(
-            imageUrl: imageUrl,
-            borderRadius: const BorderRadius.horizontal(
-              left: Radius.circular(14),
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          PlantRowThumbnail(imageUrl: imageUrl),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  plant.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (description.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: bodySmallStyle?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(84, 14, 16, 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                plant.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              if (showFloweringDetails)
-                SizedBox(
-                  height: (subtitleLineHeight * 2).ceilToDouble(),
-                  child: Text(
-                    description,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: bodySmallStyle?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                )
-              else if (area != null && area.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(
-                    area,
-                    style: bodySmallStyle?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
