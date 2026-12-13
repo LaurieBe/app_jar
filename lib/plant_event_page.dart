@@ -138,7 +138,7 @@ class _PlantEventTile extends StatelessWidget {
                     children: [
                       Text(
                         plant.name,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w600,
@@ -193,7 +193,7 @@ class _PlantEventTile extends StatelessWidget {
               children: [
                 Text(
                   plant.name,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,

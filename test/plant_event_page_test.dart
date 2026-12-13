@@ -24,6 +24,7 @@ void main() {
       ),
     );
     expect(find.text('Rosier'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('Rosier')).maxLines, 2);
     expect(find.textContaining('Massif sud'), findsOneWidget);
     expect(find.textContaining('Rose · jusqu’à février'), findsOneWidget);
     expect(find.byType(Image), findsOneWidget);
@@ -180,6 +181,7 @@ void main() {
     expect(tester.getSize(image).width, 56);
     expect(tester.getSize(image).height, 56);
     expect(find.textContaining('1 fois par an'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('Hortensia')).maxLines, 2);
     expect(
       tester.getTopLeft(find.text('Raccourcir les tiges.')).dy,
       greaterThan(tester.getBottomRight(find.text('Hortensia')).dy),
