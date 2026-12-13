@@ -2,8 +2,11 @@ import 'package:app_jar/area.dart';
 import 'package:app_jar/admin_page.dart';
 import 'package:app_jar/model.dart';
 import 'package:app_jar/plant.dart';
+import 'package:app_jar/plant_event_page.dart';
+import 'package:app_jar/plant_events.dart';
 import 'package:app_jar/plantlistpage.dart';
 import 'package:app_jar/widgets/home_action_card.dart';
+import 'package:app_jar/widgets/home_event_card.dart';
 import 'package:app_jar/widgets/weather_alert_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -35,9 +38,7 @@ class _HomePageState extends State<HomePage> {
             onOpenAdmin: () {
               Navigator.of(context)
                   .push<void>(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const AdminPage(),
-                    ),
+                    MaterialPageRoute<void>(builder: (_) => const AdminPage()),
                   )
                   .then((_) {
                     if (!mounted) return;
@@ -160,10 +161,26 @@ class _HomeContent extends StatelessWidget {
   final VoidCallback onOpenZones;
   final Future<PackageInfo> packageInfo;
 
+  void _openPlantEventPage(
+    BuildContext context,
+    PlantEventType eventType,
+    List<Plant> eventPlants,
+  ) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            PlantEventPage(eventType: eventType, plants: eventPlants),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final currentMonth = DateTime.now().month;
+    final floweringPlants = plantsFloweringInMonth(plants, currentMonth);
+    final pruningPlants = plantsToPruneInMonth(plants, currentMonth);
 
     return ColoredBox(
       color: colors.surface,
@@ -209,6 +226,30 @@ class _HomeContent extends StatelessWidget {
               onConfigureLocation: onOpenAdmin,
             ),
             const SizedBox(height: 24),
+            if (floweringPlants.isNotEmpty) ...[
+              HomeEventCard(
+                type: PlantEventType.flowering,
+                plantCount: floweringPlants.length,
+                onTap: () => _openPlantEventPage(
+                  context,
+                  PlantEventType.flowering,
+                  floweringPlants,
+                ),
+              ),
+              const SizedBox(height: 24),
+            ],
+            if (pruningPlants.isNotEmpty) ...[
+              HomeEventCard(
+                type: PlantEventType.pruning,
+                plantCount: pruningPlants.length,
+                onTap: () => _openPlantEventPage(
+                  context,
+                  PlantEventType.pruning,
+                  pruningPlants,
+                ),
+              ),
+              const SizedBox(height: 24),
+            ],
             Text('Explorer', style: textTheme.titleLarge),
             const SizedBox(height: 12),
             GridView.count(

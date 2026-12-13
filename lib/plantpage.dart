@@ -385,6 +385,10 @@ class MyPlantCaracteristics extends StatelessWidget {
         child: ExpansionTile(
           tilePadding: const EdgeInsets.symmetric(horizontal: 16),
           childrenPadding: EdgeInsets.zero,
+          // Sans bordure : Material 3 ajoute sinon des lignes grises
+          // en haut et en bas de la tuile quand elle se déplie.
+          shape: const Border(),
+          collapsedShape: const Border(),
           title: Text('Détails', style: theme.textTheme.titleMedium),
           iconColor: colors.primary,
           collapsedIconColor: colors.primary,

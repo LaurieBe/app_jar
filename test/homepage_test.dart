@@ -1,5 +1,6 @@
 import 'package:app_jar/homepage.dart';
 import 'package:app_jar/model.dart';
+import 'package:app_jar/plant.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -149,6 +150,85 @@ void main() {
     await tester.drag(find.byType(ListView).first, const Offset(0, -800));
     await tester.pumpAndSettle();
     expect(find.text('Explorer'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('shows event cards for plants active this month', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    addTearDown(() async {
+      await tester.binding.setSurfaceSize(null);
+    });
+
+    PackageInfo.setMockInitialValues(
+      appName: "Lil'garden",
+      packageName: 'app_jar',
+      version: '1.0.0',
+      buildNumber: '1',
+      buildSignature: '',
+    );
+
+    final model = AppModel()
+      ..addPlant(
+        const Plant(
+          name: 'Test A',
+          sourceUrl: 'https://plantes.test/a',
+          floweringPeriod: 'Toute l’année',
+          pruningPeriod: 'Toute l’année',
+        ),
+      )
+      ..addPlant(
+        const Plant(
+          name: 'Test B',
+          sourceUrl: 'https://plantes.test/b',
+          floweringPeriod: 'Toute l’année',
+          pruningPeriod: 'Toute l’année',
+        ),
+      );
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: model,
+        child: const MaterialApp(home: HomePage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('home-flowering-card')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-pruning-card')), findsOneWidget);
+    expect(find.text('2 plante(s) en fleurs'), findsOneWidget);
+    expect(find.text('2 plante(s) à tailler'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('home-flowering-card')));
+    await tester.pumpAndSettle();
+    expect(find.text('Test A'), findsOneWidget);
+    expect(find.text('Test B'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('hides event cards when collection is empty', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    addTearDown(() async {
+      await tester.binding.setSurfaceSize(null);
+    });
+
+    PackageInfo.setMockInitialValues(
+      appName: "Lil'garden",
+      packageName: 'app_jar',
+      version: '1.0.0',
+      buildNumber: '1',
+      buildSignature: '',
+    );
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => AppModel(),
+        child: const MaterialApp(home: HomePage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('home-flowering-card')), findsNothing);
+    expect(find.byKey(const ValueKey('home-pruning-card')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
