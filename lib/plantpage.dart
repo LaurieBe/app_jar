@@ -70,7 +70,6 @@ class MyPlantCaracteristics extends StatelessWidget {
     final pruningPeriod = _clean(plant.pruningPeriod);
     final pruningMonths = floweringMonthsForPeriod(pruningPeriod);
     final pruningDescription = _clean(plant.pruningDescription);
-    final pruning = _clean(plant.pruning);
 
     final metrics = <_PlantMetric>[
       if (height != null || width != null)
@@ -130,12 +129,11 @@ class MyPlantCaracteristics extends StatelessWidget {
         'Plantation et entretien',
         _buildRows([
           _PlantField('Période de plantation', plant.plantingPeriod),
-          if (pruningDescription == null) _PlantField('Taille', plant.pruning),
           if (pruningMonths.isEmpty)
             _PlantField('Période de taille', plant.pruningPeriod),
-          if (pruningDescription != null)
+          if (plant.pruning != null || pruningDescription != null)
             _PlantAdviceBlock(
-              title: pruning ?? 'Conseils de taille',
+              value: plant.pruning,
               description: pruningDescription,
             ),
         ]),
@@ -628,29 +626,45 @@ class _PlantField {
   final String? value;
 }
 
+/// Bloc groupé « Conseils de taille » : libellé, valeur courte puis
+/// descriptif long, sans séparateur entre eux.
 class _PlantAdviceBlock extends StatelessWidget {
-  const _PlantAdviceBlock({required this.title, required this.description});
+  const _PlantAdviceBlock({required this.value, required this.description});
 
-  final String title;
-  final String description;
+  final String? value;
+  final String? description;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final shortValue = value;
+    final longDescription = description;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            title,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w600,
+            'Conseils de taille',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
             ),
           ),
-          const SizedBox(height: 4),
-          Text(description, style: theme.textTheme.bodyMedium),
+          if (shortValue != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              shortValue,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          if (longDescription != null) ...[
+            const SizedBox(height: 6),
+            Text(longDescription, style: theme.textTheme.bodyMedium),
+          ],
         ],
       ),
     );

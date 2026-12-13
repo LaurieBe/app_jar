@@ -194,9 +194,9 @@ def scraper_fiche(url: str) -> dict | None:
         "ph_sol":               ["ph du sol"],
         "type_sol":             ["type de sol"],
         "humidite_sol":         ["humidité du sol"],
-        "taille":               ["taille"],
         "desc_taille":          ["descriptif taille"],
         "periode_taille":       ["période de taille"],
+        "taille":               ["taille"],
     }
 
     # Initialisation à None
@@ -238,6 +238,11 @@ def scraper_fiche(url: str) -> dict | None:
                                         valeur = el.get_text(strip=True)
                                     plante[champ] = valeur[:300]  # limite à 300 chars
                                     break
+                            else:
+                                continue
+                            # Un libellé n'attribue qu'un seul champ : évite que
+                            # « taille » ne capture aussi « descriptif taille »
+                            break
     except AttributeError as e:
         print(f"  [ATTENTION] Impossible d'extraire les caractéristiques : {e}")
         print("  Caractéristiques techniques extraites")

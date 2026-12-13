@@ -118,7 +118,8 @@ void main() {
     expect(
       tester.getBottomRight(find.byKey(const ValueKey('pruning-month-3'))).dy,
       greaterThan(
-        tester.getBottomRight(find.byKey(const ValueKey('flowering-month-6')))
+        tester
+            .getBottomRight(find.byKey(const ValueKey('flowering-month-6')))
             .dy,
       ),
     );
@@ -227,6 +228,36 @@ void main() {
     expect(find.text('Taille'), findsNothing);
     expect(find.text('Conseils de taille'), findsOneWidget);
     expect(find.text(pruning), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('pruning advice shows short value with full-width description', (
+    tester,
+  ) async {
+    const pruning = 'Taille conseillée 1 fois par an';
+    const pruningDescription =
+        'En fin d’hiver, entre février et mars et avant la reprise de la '
+        'végétation, taillez les branches.';
+    final plant = PlantDataNormalizer.normalize(
+      const Plant(
+        name: 'Albizia',
+        pruning: pruning,
+        pruningDescription: pruningDescription,
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: MyPlantPage(plantList: [plant], index: 0)),
+    );
+
+    expect(find.text('Conseils de taille'), findsOneWidget);
+    expect(find.text(pruning), findsOneWidget);
+    final description = find.text(pruningDescription);
+    await tester.ensureVisible(description);
+    expect(
+      tester.renderObject<RenderParagraph>(description).didExceedMaxLines,
+      isFalse,
+    );
     expect(tester.takeException(), isNull);
   });
 }
