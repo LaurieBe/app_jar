@@ -1,5 +1,7 @@
+import 'package:animations/animations.dart';
 import 'package:app_jar/plant.dart';
 import 'package:app_jar/plant_events.dart';
+import 'package:app_jar/plantpage.dart';
 import 'package:flutter/material.dart';
 
 const _monthNames = [
@@ -53,18 +55,28 @@ class PlantEventPage extends StatelessWidget {
                 for (var i = 0; i < plants.length; i++)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: Card(
-                      elevation: 0,
-                      margin: EdgeInsets.zero,
-                      color: colors.surfaceContainerLowest,
-                      clipBehavior: Clip.antiAlias,
-                      shape: RoundedRectangleBorder(
+                    child: OpenContainer<void>(
+                      closedColor: colors.surfaceContainerLowest,
+                      closedElevation: 0,
+                      closedShape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      child: _PlantEventTile(
-                        plant: plants[i],
-                        showPruningAdvice: eventType == PlantEventType.pruning,
-                      ),
+                      openBuilder: (context, closedContainer) {
+                        return MyPlantPage(plantList: plants, index: i);
+                      },
+                      closedBuilder: (context, openContainer) {
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: openContainer,
+                          child: _PlantEventTile(
+                            plant: plants[i],
+                            showFloweringDetails:
+                                eventType == PlantEventType.flowering,
+                            showPruningAdvice:
+                                eventType == PlantEventType.pruning,
+                          ),
+                        );
+                      },
                     ),
                   ),
               ],
@@ -74,9 +86,14 @@ class PlantEventPage extends StatelessWidget {
 }
 
 class _PlantEventTile extends StatelessWidget {
-  const _PlantEventTile({required this.plant, required this.showPruningAdvice});
+  const _PlantEventTile({
+    required this.plant,
+    required this.showFloweringDetails,
+    required this.showPruningAdvice,
+  });
 
   final Plant plant;
+  final bool showFloweringDetails;
   final bool showPruningAdvice;
 
   @override
@@ -87,6 +104,9 @@ class _PlantEventTile extends StatelessWidget {
     final area = plant.area?.trim();
     final pruningDescription = showPruningAdvice
         ? plant.pruningDescription?.trim()
+        : null;
+    final floweringDetails = showFloweringDetails
+        ? _floweringDetailsLine(plant)
         : null;
 
     return Padding(
@@ -135,6 +155,16 @@ class _PlantEventTile extends StatelessWidget {
                       ),
                     ),
                   ),
+                if (floweringDetails != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      floweringDetails,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
                 if (pruningDescription != null && pruningDescription.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
@@ -149,5 +179,46 @@ class _PlantEventTile extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// Ligne « Rose · jusqu'à février » : couleur des fleurs puis fin de
+  /// floraison, chaque information seulement si elle est connue.
+  String? _floweringDetailsLine(Plant plant) {
+    final color = plant.color?.trim();
+    final endLabel = _floweringEndLabel(plant);
+    final parts = [
+      if (color != null && color.isNotEmpty) color,
+      if (endLabel != null) endLabel,
+    ];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
+
+  /// « jusqu'à février » : depuis [Plant.flowerEnd] si renseigné, sinon
+  /// déduit du dernier mois de la période de floraison (rien si la plante
+  /// fleurit toute l'année).
+  String? _floweringEndLabel(Plant plant) {
+    final end = plant.flowerEnd?.trim();
+    if (end != null && end.isNotEmpty) {
+      return 'jusqu’à ${end[0].toLowerCase()}${end.substring(1)}';
+    }
+
+    final months = floweringMonthsForPlant(plant);
+    if (months.isEmpty || months.length == 12) return null;
+
+    int endMonth;
+    if (months.contains(1) && months.contains(12)) {
+      // Période qui boucle sur l'année (ex. novembre à février) : la fin est
+      // le dernier mois du segment qui repart après janvier.
+      var month = 1;
+      while (months.contains(month + 1)) {
+        month++;
+      }
+      endMonth = month;
+    } else {
+      endMonth = months.reduce(
+        (first, second) => first > second ? first : second,
+      );
+    }
+    return 'jusqu’à ${_monthNames[endMonth - 1]}';
   }
 }

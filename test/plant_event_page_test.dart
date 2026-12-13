@@ -15,6 +15,8 @@ void main() {
               name: 'Rosier',
               area: 'Massif sud',
               imageUrl: 'https://exemple.com/r.jpg',
+              color: 'Rose',
+              flowerEnd: 'Février',
             ),
           ],
         ),
@@ -22,12 +24,28 @@ void main() {
     );
     expect(find.text('Rosier'), findsOneWidget);
     expect(find.text('Massif sud'), findsOneWidget);
+    expect(find.textContaining('Rose · jusqu’à février'), findsOneWidget);
     expect(find.byType(Image), findsOneWidget);
     expect(
       tester.getSize(find.byType(Image)).height,
       lessThan(100),
       reason: 'La vignette doit rester compacte dans une liste',
     );
+  });
+
+  testWidgets('flowering tile opens the plant page on tap', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: PlantEventPage(
+          eventType: PlantEventType.flowering,
+          plants: [Plant(name: 'Rosier', color: 'Rose')],
+        ),
+      ),
+    );
+    await tester.tap(find.text('Rosier'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('plant-title-header')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('pruning page shows pruning advice and month in title', (
