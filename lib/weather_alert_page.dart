@@ -1,4 +1,5 @@
 import 'package:app_jar/plant.dart';
+import 'package:app_jar/plantpage.dart';
 import 'package:app_jar/weather_formatting.dart';
 import 'package:app_jar/weather_icons.dart';
 import 'package:app_jar/weather_service.dart';
@@ -72,10 +73,7 @@ class _WeatherAlertPageState extends State<WeatherAlertPage> {
     final visibleDays = _forecast.days.take(4).toList();
     final plantAlerts = _plantAlerts(visibleDays);
     final firstRiskDay = _firstRiskDay(visibleDays);
-    final firstHighRiskDay = _firstRiskDay(
-      visibleDays,
-      highRiskOnly: true,
-    );
+    final firstHighRiskDay = _firstRiskDay(visibleDays, highRiskOnly: true);
     final severeRisk = plantAlerts.any(
       (alert) => alert.risk.level == PlantWeatherRiskLevel.high,
     );
@@ -113,10 +111,7 @@ class _WeatherAlertPageState extends State<WeatherAlertPage> {
                 ),
                 if (_refreshError != null) ...[
                   const SizedBox(height: 12),
-                  Text(
-                    _refreshError!,
-                    style: TextStyle(color: colors.error),
-                  ),
+                  Text(_refreshError!, style: TextStyle(color: colors.error)),
                 ],
                 const SizedBox(height: 24),
                 Text(
@@ -172,7 +167,10 @@ class _WeatherAlertPageState extends State<WeatherAlertPage> {
                 ),
                 const SizedBox(height: 12),
                 for (final alert in plantAlerts) ...[
-                  _PlantAlertCard(alert: alert),
+                  _PlantAlertCard(
+                    alert: alert,
+                    onTap: () => _openPlant(alert.risk),
+                  ),
                   const SizedBox(height: 8),
                 ],
                 if (_forecast.plantsWithoutHardinessCount > 0) ...[
@@ -213,14 +211,8 @@ class _WeatherAlertPageState extends State<WeatherAlertPage> {
     final textTheme = theme.textTheme;
     // Bleu sans alerte, orange dès qu'un risque est prévu.
     final style = alertDay == null
-        ? _RiskSummaryStyle(
-            colors.primaryContainer,
-            colors.onPrimaryContainer,
-          )
-        : _RiskSummaryStyle(
-            colors.errorContainer,
-            colors.onErrorContainer,
-          );
+        ? _RiskSummaryStyle(colors.primaryContainer, colors.onPrimaryContainer)
+        : _RiskSummaryStyle(colors.errorContainer, colors.onErrorContainer);
     final headline = alertDay == null
         ? allPlantsWithoutHardiness
               ? 'SEUILS DE RUSTICITÉ À COMPLÉTER'
@@ -311,8 +303,7 @@ class _WeatherAlertPageState extends State<WeatherAlertPage> {
   }) {
     for (final day in days) {
       if (day.plantRisks.any(
-        (risk) =>
-            !highRiskOnly || risk.level == PlantWeatherRiskLevel.high,
+        (risk) => !highRiskOnly || risk.level == PlantWeatherRiskLevel.high,
       )) {
         return day;
       }
@@ -323,6 +314,29 @@ class _WeatherAlertPageState extends State<WeatherAlertPage> {
   bool get _allPlantsWithoutHardiness =>
       widget.plants.isNotEmpty &&
       _forecast.plantsWithoutHardinessCount == widget.plants.length;
+
+  void _openPlant(PlantWeatherRisk risk) {
+    final index = _plantIndex(risk);
+    if (index == null) return;
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => MyPlantPage(plantList: widget.plants, index: index),
+      ),
+    );
+  }
+
+  int? _plantIndex(PlantWeatherRisk risk) {
+    final sourceUrl = risk.sourceUrl;
+    for (var index = 0; index < widget.plants.length; index++) {
+      final plant = widget.plants[index];
+      if (sourceUrl != null && sourceUrl.isNotEmpty) {
+        if (plant.sourceUrl == sourceUrl) return index;
+      } else if (plant.name == risk.plantName) {
+        return index;
+      }
+    }
+    return null;
+  }
 }
 
 class _ForecastDayCard extends StatelessWidget {
@@ -342,7 +356,7 @@ class _ForecastDayCard extends StatelessWidget {
     final backgroundColor = hasHighRisk
         ? colors.errorContainer
         : hasModerateRisk
-        ? colors.errorContainer.withValues(alpha:0.3)
+        ? colors.errorContainer.withValues(alpha: 0.3)
         : colors.surfaceContainerLowest;
     final icon = weatherIconForConditions(
       minimumTemperatureCelsius: day.minimumTemperatureCelsius,
@@ -366,7 +380,7 @@ class _ForecastDayCard extends StatelessWidget {
               style: textTheme.bodySmall,
             ),
           ),
-          Icon(icon, size: 22, color: colors.onErrorContainer,),
+          Icon(icon, size: 22, color: colors.onErrorContainer),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
@@ -404,9 +418,10 @@ class _PlantAlert {
 }
 
 class _PlantAlertCard extends StatelessWidget {
-  const _PlantAlertCard({required this.alert});
+  const _PlantAlertCard({required this.alert, required this.onTap});
 
   final _PlantAlert alert;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -421,85 +436,88 @@ class _PlantAlertCard extends StatelessWidget {
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: SizedBox(
-                width: 58,
-                height: 58,
-                child: imageUrl == null || imageUrl.isEmpty
-                    ? ColoredBox(
-                        color: colors.primaryContainer,
-                        child: Icon(
-                          Icons.eco_outlined,
-                          color: colors.primary,
-                        ),
-                      )
-                    : Image.network(
-                        imageUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          return ColoredBox(
-                            color: colors.primaryContainer,
-                            child: Icon(
-                              Icons.eco_outlined,
-                              color: colors.primary,
-                            ),
-                          );
-                        },
-                      ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    risk.plantName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Sensible sous '
-                    '${formatWeatherTemperature(risk.hardinessTemperatureCelsius)}',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Icon(
-                        isHighRisk ? Icons.home_outlined : Icons.visibility,
-                        size: 14,
-                        color: isHighRisk ? colors.primary : colors.tertiary,
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          isHighRisk
-                              ? 'À mettre à l’abri dès '
-                                    '${formatWeatherDay(alert.date).toLowerCase()}'
-                              : 'À surveiller dès '
-                                    '${formatWeatherDay(alert.date).toLowerCase()}',
-                          style: theme.textTheme.bodySmall
-                              ?.copyWith(
-                                color: isHighRisk
-                                    ? colors.primary
-                                    : colors.tertiary,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: SizedBox(
+                  width: 58,
+                  height: 58,
+                  child: imageUrl == null || imageUrl.isEmpty
+                      ? ColoredBox(
+                          color: colors.primaryContainer,
+                          child: Icon(
+                            Icons.eco_outlined,
+                            color: colors.primary,
+                          ),
+                        )
+                      : Image.network(
+                          imageUrl,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) {
+                            return ColoredBox(
+                              color: colors.primaryContainer,
+                              child: Icon(
+                                Icons.eco_outlined,
+                                color: colors.primary,
                               ),
+                            );
+                          },
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                ),
               ),
-            ),
-          ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      risk.plantName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Sensible sous '
+                      '${formatWeatherTemperature(risk.hardinessTemperatureCelsius)}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Icon(
+                          isHighRisk ? Icons.home_outlined : Icons.visibility,
+                          size: 14,
+                          color: isHighRisk ? colors.primary : colors.tertiary,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            isHighRisk
+                                ? 'À mettre à l’abri dès '
+                                      '${formatWeatherDay(alert.date).toLowerCase()}'
+                                : 'À surveiller dès '
+                                      '${formatWeatherDay(alert.date).toLowerCase()}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: isHighRisk
+                                  ? colors.primary
+                                  : colors.tertiary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

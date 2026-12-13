@@ -70,6 +70,7 @@ class MyPlantCaracteristics extends StatelessWidget {
     final pruningPeriod = _clean(plant.pruningPeriod);
     final pruningMonths = floweringMonthsForPeriod(pruningPeriod);
     final pruningDescription = _clean(plant.pruningDescription);
+    final pruning = _clean(plant.pruning);
 
     final metrics = <_PlantMetric>[
       if (height != null || width != null)
@@ -129,10 +130,14 @@ class MyPlantCaracteristics extends StatelessWidget {
         'Plantation et entretien',
         _buildRows([
           _PlantField('Période de plantation', plant.plantingPeriod),
-          _PlantField('Taille', plant.pruning),
+          if (pruningDescription == null) _PlantField('Taille', plant.pruning),
           if (pruningMonths.isEmpty)
             _PlantField('Période de taille', plant.pruningPeriod),
-          _PlantField('Conseils de taille', pruningDescription),
+          if (pruningDescription != null)
+            _PlantAdviceBlock(
+              title: pruning ?? 'Conseils de taille',
+              description: pruningDescription,
+            ),
         ]),
       ),
       _buildSection(
@@ -335,12 +340,16 @@ class MyPlantCaracteristics extends StatelessWidget {
     );
   }
 
-  List<Widget> _buildRows(List<_PlantField> fields) {
+  List<Widget> _buildRows(List<Object> fields) {
     final rows = <Widget>[];
     for (final field in fields) {
-      final value = _clean(field.value);
-      if (value != null) {
-        rows.add(_PlantInfoRow(label: field.label, value: value));
+      if (field is _PlantField) {
+        final value = _clean(field.value);
+        if (value != null) {
+          rows.add(_PlantInfoRow(label: field.label, value: value));
+        }
+      } else if (field is Widget) {
+        rows.add(field);
       }
     }
     return rows;
@@ -617,6 +626,35 @@ class _PlantField {
 
   final String label;
   final String? value;
+}
+
+class _PlantAdviceBlock extends StatelessWidget {
+  const _PlantAdviceBlock({required this.title, required this.description});
+
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(description, style: theme.textTheme.bodyMedium),
+        ],
+      ),
+    );
+  }
 }
 
 String? _clean(String? value) {
