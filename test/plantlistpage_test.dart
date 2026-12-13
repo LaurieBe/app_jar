@@ -13,7 +13,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
-  testWidgets('plant list app bar floats and stays pinned while scrolling', (
+  testWidgets('plant list app bar scrolls away, search bar stays pinned', (
     tester,
   ) async {
     final plants = List.generate(30, (index) => Plant(name: 'Plant $index'));
@@ -22,12 +22,42 @@ void main() {
     );
 
     final appBar = tester.widget<SliverAppBar>(find.byType(SliverAppBar));
-    expect(appBar.pinned, isTrue);
+    expect(appBar.pinned, isFalse);
+    expect(appBar.floating, isFalse);
+    expect(appBar.snap, isFalse);
+    expect(find.text('Mes plantes'), findsOneWidget);
 
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
     await tester.pumpAndSettle();
 
-    expect(find.text('Mes plantes'), findsOneWidget);
+    expect(find.text('Mes plantes'), findsNothing);
+    expect(
+      tester.getTopLeft(find.byType(SearchBar)).dy,
+      greaterThanOrEqualTo(0),
+    );
+  });
+
+  testWidgets('pinned search bar clears the status bar when scrolled', (
+    tester,
+  ) async {
+    final plants = List.generate(30, (index) => Plant(name: 'Plant $index'));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(padding: EdgeInsets.only(top: 40)),
+          child: PlantListPage(plantList: plants),
+        ),
+      ),
+    );
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mes plantes'), findsNothing);
+    expect(
+      tester.getTopLeft(find.byType(SearchBar)).dy,
+      greaterThanOrEqualTo(40),
+    );
   });
 
   testWidgets('plant-list header fits a narrow phone screen', (tester) async {
@@ -356,14 +386,12 @@ void main() {
       filterChip.backgroundColor,
       Theme.of(chipContext).colorScheme.surfaceContainerLowest,
     );
+    expect(filterChip.showCheckmark, isFalse);
     expect(
       filterChip.padding,
-      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
     );
-    expect(
-      filterChip.shape,
-      RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-    );
+    expect(filterChip.shape, isNull);
     expect(filterChip.side, BorderSide.none);
     expect(_visiblePlantNames(tester), ['Hosta', 'Oleander', 'Rose']);
 
@@ -587,9 +615,12 @@ void main() {
     },
   );
 
-  testWidgets('filters hardiness by the selected minimum temperature', (
-    tester,
-  ) async {
+  testWidgets('filters hardiness with cumulative bands', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1400));
+    addTearDown(() async {
+      await tester.binding.setSurfaceSize(null);
+    });
+
     final plants = [
       Plant(name: 'Warm', hardiness: "Jusqu'à -12°C (zone USDA 8a)"),
       Plant(name: 'Boundary', hardiness: "Jusqu'à -18°C (zone USDA 7a)"),
@@ -602,10 +633,36 @@ void main() {
     );
 
     await _openFilters(tester);
-    await _selectHardinessChip(tester, '-18°C');
+    await _selectHardinessChip(tester, '> -15 à ≤ -10 °C');
     await _applyFilters(tester);
+    expect(_visiblePlantNames(tester), ['Warm']);
 
-    expect(_visiblePlantNames(tester), ['Boundary', 'Colder', 'Hardy']);
+    await _openFilters(tester);
+    await _selectHardinessChip(tester, '≤ -15 °C');
+    await _applyFilters(tester);
+    expect(_visiblePlantNames(tester), ['Boundary', 'Colder', 'Hardy', 'Warm']);
+
+    await _openFilters(tester);
+    await _selectHardinessChip(tester, 'Non précisé');
+    await _applyFilters(tester);
+    expect(_visiblePlantNames(tester), [
+      'Boundary',
+      'Colder',
+      'Hardy',
+      'Unknown',
+      'Warm',
+    ]);
+
+    await _openFilters(tester);
+    await tester.tap(find.text('Réinitialiser'));
+    await _applyFilters(tester);
+    expect(_visiblePlantNames(tester), [
+      'Boundary',
+      'Colder',
+      'Hardy',
+      'Unknown',
+      'Warm',
+    ]);
   });
 }
 

@@ -5,12 +5,16 @@ class AppFilterChip extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onSelected,
+    this.showCheckmark = false,
+    this.padding = const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     super.key,
   });
 
   final Widget label;
   final bool selected;
   final ValueChanged<bool> onSelected;
+  final bool showCheckmark;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
@@ -20,10 +24,8 @@ class AppFilterChip extends StatelessWidget {
         label: label,
         selected: selected,
         onSelected: onSelected,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
+        showCheckmark: showCheckmark,
+        padding: padding,
         side: BorderSide.none,
         backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
       ),

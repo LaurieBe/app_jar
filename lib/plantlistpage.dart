@@ -99,7 +99,7 @@ class _PlantListPageState extends State<PlantListPage> {
       _filters.heightBands.isNotEmpty,
       _filters.floweringMonths.isNotEmpty ||
           _filters.floweringSeasons.isNotEmpty,
-      _filters.minimumTemperature != null,
+      _filters.hardinessBands.isNotEmpty,
       _quickFilters.isNotEmpty,
     ].where((isActive) => isActive).length;
   }
@@ -146,7 +146,7 @@ class _PlantListPageState extends State<PlantListPage> {
       heightBands: _filters.heightBands,
       floweringMonths: _filters.floweringMonths,
       floweringSeasons: _filters.floweringSeasons,
-      minimumTemperature: _filters.minimumTemperature,
+      hardinessBands: _filters.hardinessBands,
       sortOrder: sortOrder ?? _filters.sortOrder,
     );
   }
@@ -159,13 +159,14 @@ class _PlantListPageState extends State<PlantListPage> {
   Widget build(BuildContext context) {
     final visiblePlants = _filteredPlantList;
     final textTheme = Theme.of(context).textTheme;
+    final colors = Theme.of(context).colorScheme;
+    final statusBarHeight = MediaQuery.paddingOf(context).top;
     return Scaffold(
       body: CustomScrollView(
         slivers: [
           //TITRE//
           SliverAppBar(
             expandedHeight: _collapseAppBarForSearch ? kToolbarHeight : 160,
-            pinned: true,
             flexibleSpace: FlexibleSpaceBar(
               title: Text('Mes plantes', style: textTheme.headlineMedium),
               titlePadding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 16),
@@ -176,15 +177,21 @@ class _PlantListPageState extends State<PlantListPage> {
           SliverPersistentHeader(
             pinned: true,
             delegate: _PinnedHeaderDelegate(
-              height: 72,
-              child: _PlantSearchAndFilterBar(
-                controller: _searchController,
-                focusNode: _searchFocusNode,
-                query: _searchQuery,
-                activeFilterCount: _activeFilterCount,
-                onChanged: _handleSearchChanged,
-                onClear: _clearSearch,
-                onOpenFilters: _showFilterSheet,
+              height: 72 + statusBarHeight,
+              child: ColoredBox(
+                color: colors.surface,
+                child: SafeArea(
+                  bottom: false,
+                  child: _PlantSearchAndFilterBar(
+                    controller: _searchController,
+                    focusNode: _searchFocusNode,
+                    query: _searchQuery,
+                    activeFilterCount: _activeFilterCount,
+                    onChanged: _handleSearchChanged,
+                    onClear: _clearSearch,
+                    onOpenFilters: _showFilterSheet,
+                  ),
+                ),
               ),
             ),
           ),
@@ -284,7 +291,7 @@ class _PlantListPageState extends State<PlantListPage> {
           _matchesSelectedValue(_filters.foliage, plant.persistence) &&
           _matchesSelectedHeight(plant) &&
           _matchesSelectedFloweringPeriod(plant.floweringPeriod) &&
-          _matchesMinimumHardiness(plant) &&
+          _matchesSelectedHardiness(plant) &&
           _matchesQuickFilters(plant);
     }).toList();
 
@@ -428,11 +435,11 @@ class _PlantListPageState extends State<PlantListPage> {
     return plantMonths.any(selectedMonths.contains);
   }
 
-  bool _matchesMinimumHardiness(Plant plant) {
-    final threshold = _filters.minimumTemperature;
-    if (threshold == null) return true;
-    final supportedTemperature = plant.hardinessTemperatureCelsius;
-    return supportedTemperature != null && supportedTemperature <= threshold;
+  bool _matchesSelectedHardiness(Plant plant) {
+    if (_filters.hardinessBands.isEmpty) return true;
+    return _filters.hardinessBands.any(
+      (band) => _hardinessBandMatches(band, plant),
+    );
   }
 
   List<String> get _availableExposures {
@@ -443,31 +450,6 @@ class _PlantListPageState extends State<PlantListPage> {
 
   List<String> get _availableFoliage {
     return _distinctOptions(_plantList.map((plant) => plant.persistence ?? ''));
-  }
-
-  List<_HardinessTemperatureOption> get _availableHardinessTemperatures {
-    final labelsByTemperature = <double, String>{};
-    for (final plant in _plantList) {
-      final temperature = plant.hardinessTemperatureCelsius;
-      final label = plant.hardinessLabel;
-      if (temperature != null && label != null) {
-        labelsByTemperature.putIfAbsent(temperature, () => label);
-      }
-    }
-
-    final options = labelsByTemperature.entries
-        .map(
-          (entry) => _HardinessTemperatureOption(
-            temperatureCelsius: entry.key,
-            label: entry.value,
-          ),
-        )
-        .toList();
-    options.sort(
-      (first, second) =>
-          second.temperatureCelsius.compareTo(first.temperatureCelsius),
-    );
-    return options;
   }
 
   Future<void> _showFilterSheet() async {
@@ -481,7 +463,6 @@ class _PlantListPageState extends State<PlantListPage> {
         initialFilters: _filters,
         exposures: _availableExposures,
         foliage: _availableFoliage,
-        hardinessTemperatures: _availableHardinessTemperatures,
       ),
     );
     if (!mounted || selectedFilters == null) return;
@@ -518,6 +499,15 @@ enum _PlantSortOrder {
 
 enum _PlantHeightBand { under50Cm, from50CmToUnder1M, from1MTo3M, over3M }
 
+enum _PlantHardinessBand {
+  unspecified,
+  above0UpTo5,
+  aboveMinus5UpTo0,
+  aboveMinus10UpToMinus5,
+  aboveMinus15UpToMinus10,
+  atOrBelowMinus15,
+}
+
 enum _PlantSeason { winter, spring, summer, autumn }
 
 const _plantHeightBands = [
@@ -525,6 +515,15 @@ const _plantHeightBands = [
   _PlantHeightBand.from50CmToUnder1M,
   _PlantHeightBand.from1MTo3M,
   _PlantHeightBand.over3M,
+];
+
+const _plantHardinessBands = [
+  _PlantHardinessBand.unspecified,
+  _PlantHardinessBand.above0UpTo5,
+  _PlantHardinessBand.aboveMinus5UpTo0,
+  _PlantHardinessBand.aboveMinus10UpToMinus5,
+  _PlantHardinessBand.aboveMinus15UpToMinus10,
+  _PlantHardinessBand.atOrBelowMinus15,
 ];
 
 const _plantMonthNames = [
@@ -574,14 +573,43 @@ const _seasonWords = {
   _PlantSeason.autumn: 'automne',
 };
 
-class _HardinessTemperatureOption {
-  const _HardinessTemperatureOption({
-    required this.temperatureCelsius,
-    required this.label,
-  });
+String _hardinessBandLabel(_PlantHardinessBand band) {
+  switch (band) {
+    case _PlantHardinessBand.unspecified:
+      return 'Non précisé';
+    case _PlantHardinessBand.above0UpTo5:
+      return '> 0 à ≤ 5 °C';
+    case _PlantHardinessBand.aboveMinus5UpTo0:
+      return '> -5 à ≤ 0 °C';
+    case _PlantHardinessBand.aboveMinus10UpToMinus5:
+      return '> -10 à ≤ -5 °C';
+    case _PlantHardinessBand.aboveMinus15UpToMinus10:
+      return '> -15 à ≤ -10 °C';
+    case _PlantHardinessBand.atOrBelowMinus15:
+      return '≤ -15 °C';
+  }
+}
 
-  final double temperatureCelsius;
-  final String label;
+bool _hardinessBandMatches(
+  _PlantHardinessBand band,
+  Plant plant,
+) {
+  final temperature = plant.hardinessTemperatureCelsius;
+
+  switch (band) {
+    case _PlantHardinessBand.unspecified:
+      return temperature == null;
+    case _PlantHardinessBand.above0UpTo5:
+      return temperature != null && temperature > 0 && temperature <= 5;
+    case _PlantHardinessBand.aboveMinus5UpTo0:
+      return temperature != null && temperature > -5 && temperature <= 0;
+    case _PlantHardinessBand.aboveMinus10UpToMinus5:
+      return temperature != null && temperature > -10 && temperature <= -5;
+    case _PlantHardinessBand.aboveMinus15UpToMinus10:
+      return temperature != null && temperature > -15 && temperature <= -10;
+    case _PlantHardinessBand.atOrBelowMinus15:
+      return temperature != null && temperature <= -15;
+  }
 }
 
 String _heightBandLabel(_PlantHeightBand band) {
@@ -652,7 +680,7 @@ class _PlantFilters {
     this.heightBands = const {},
     this.floweringMonths = const {},
     this.floweringSeasons = const {},
-    this.minimumTemperature,
+    this.hardinessBands = const {},
     this.sortOrder = _PlantSortOrder.nameAscending,
   });
 
@@ -661,7 +689,7 @@ class _PlantFilters {
   final Set<_PlantHeightBand> heightBands;
   final Set<int> floweringMonths;
   final Set<_PlantSeason> floweringSeasons;
-  final double? minimumTemperature;
+  final Set<_PlantHardinessBand> hardinessBands;
   final _PlantSortOrder sortOrder;
 }
 
@@ -670,13 +698,11 @@ class _PlantFilterSheet extends StatefulWidget {
     required this.initialFilters,
     required this.exposures,
     required this.foliage,
-    required this.hardinessTemperatures,
   });
 
   final _PlantFilters initialFilters;
   final List<String> exposures;
   final List<String> foliage;
-  final List<_HardinessTemperatureOption> hardinessTemperatures;
 
   @override
   State<_PlantFilterSheet> createState() => _PlantFilterSheetState();
@@ -699,7 +725,8 @@ class _PlantFilterSheetState extends State<_PlantFilterSheet> {
   );
   late bool _isFloweringMonthRangeActive =
       widget.initialFilters.floweringMonths.isNotEmpty;
-  late double? _minimumTemperature = widget.initialFilters.minimumTemperature;
+  late final Set<_PlantHardinessBand> _selectedHardinessBands =
+      Set<_PlantHardinessBand>.of(widget.initialFilters.hardinessBands);
 
   Set<int> get _selectedFloweringMonths {
     if (!_isFloweringMonthRangeActive) return {};
@@ -721,7 +748,7 @@ class _PlantFilterSheetState extends State<_PlantFilterSheet> {
       _selectedFloweringSeasons.clear();
       _floweringMonthRange = const RangeValues(1, 12);
       _isFloweringMonthRangeActive = false;
-      _minimumTemperature = null;
+      _selectedHardinessBands.clear();
     });
   }
 
@@ -735,7 +762,9 @@ class _PlantFilterSheetState extends State<_PlantFilterSheet> {
         floweringSeasons: Set<_PlantSeason>.unmodifiable(
           _selectedFloweringSeasons,
         ),
-        minimumTemperature: _minimumTemperature,
+        hardinessBands: Set<_PlantHardinessBand>.unmodifiable(
+          _selectedHardinessBands,
+        ),
         sortOrder: widget.initialFilters.sortOrder,
       ),
     );
@@ -772,7 +801,13 @@ class _PlantFilterSheetState extends State<_PlantFilterSheet> {
       ),
       _buildFloweringSection(),
       _buildFloweringMonthSection(),
-      _buildHardinessSection(),
+      _buildChoiceSection<_PlantHardinessBand>(
+        title: 'Rusticité',
+        sectionKey: 'hardiness',
+        options: _plantHardinessBands,
+        selection: _selectedHardinessBands,
+        labelBuilder: _hardinessBandLabel,
+      ),
     ];
 
     return SafeArea(
@@ -909,45 +944,6 @@ class _PlantFilterSheetState extends State<_PlantFilterSheet> {
                   range.start.round() > 1 || range.end.round() < 12;
             });
           },
-        ),
-      ],
-    );
-  }
-
-  Widget _buildHardinessSection() {
-    return AppExpansionTile(
-      key: const ValueKey('hardiness-section'),
-      title: const Text('Rusticité'),
-      children: [
-        Wrap(
-          children: [
-            AppFilterChip(
-              key: const ValueKey('hardiness-all'),
-              label: const Text('Toutes'),
-              selected: _minimumTemperature == null,
-              onSelected: (selected) {
-                if (!selected) return;
-                setState(() => _minimumTemperature = null);
-              },
-            ),
-            ...widget.hardinessTemperatures.map((option) {
-              return AppFilterChip(
-                key: ValueKey(
-                  'hardiness-${option.temperatureCelsius.toString()}',
-                ),
-                label: Text(option.label),
-                selected:
-                    _minimumTemperature == option.temperatureCelsius,
-                onSelected: (selected) {
-                  setState(() {
-                    _minimumTemperature = selected
-                        ? option.temperatureCelsius
-                        : null;
-                  });
-                },
-              );
-            }),
-          ],
         ),
       ],
     );
@@ -1118,6 +1114,8 @@ class _QuickPlantFilters extends StatelessWidget {
             return AppFilterChip(
               label: Text('Toutes ($plantCount)'),
               selected: activeFilterCount == 0,
+              showCheckmark: false,
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               onSelected: (_) => onClearFilters(),
             );
           }
@@ -1127,6 +1125,8 @@ class _QuickPlantFilters extends StatelessWidget {
             key: ValueKey('quick-filter-${filter.name}'),
             label: Text(filter.label),
             selected: selectedFilters.contains(filter),
+            showCheckmark: false,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             onSelected: (_) => onFilterToggled(filter),
           );
         },
