@@ -1,6 +1,8 @@
 import 'package:animations/animations.dart';
 import 'package:app_jar/plant.dart';
+import 'package:app_jar/plant_data.dart';
 import 'package:app_jar/plantpage.dart';
+import 'package:app_jar/widgets/plant_period_timeline.dart';
 import 'package:flutter/material.dart';
 
 class PlantListView extends StatelessWidget {
@@ -56,16 +58,35 @@ class PlantListSliver extends StatelessWidget {
         delegate: SliverChildBuilderDelegate((context, index) {
           final plant = plantList[index];
           final area = plant.area?.trim();
-          final scientificName = plant.scientificName?.trim();
           final hasArea = area != null && area.isNotEmpty;
-          final subtitle = area != null && area.isNotEmpty
-              ? area
-              : scientificName;
+          final floweringMonths = floweringMonthsForPeriod(
+            _plantFloweringPeriod(plant),
+          );
+          final subtitleWidgets = [
+            if (hasArea)
+              Text(
+                area,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            if (floweringMonths.isNotEmpty)
+              Padding(
+                padding: EdgeInsets.only(top: hasArea ? 6 : 0),
+                child: PlantMonthBars(
+                  key: ValueKey('plant-flowering-bars-${plant.name}'),
+                  months: floweringMonths,
+                  monthKeyPrefix: 'flowering',
+                  activeLabel: 'floraison',
+                  inactiveLabel: 'hors floraison',
+                ),
+              ),
+          ];
           final trailing =
               trailingBuilder?.call(context, plant) ??
-              (plant.heightDescription?.isNotEmpty == true
-                  ? _PlantSizeLabel(plant: plant)
-                  : null);
+              _PlantHardinessLabel(plant: plant);
 
           return _OpenContainerWrapper(
             plantList: plantList,
@@ -81,17 +102,14 @@ class PlantListSliver extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              subtitle: subtitle == null || subtitle.isEmpty
+              subtitle: subtitleWidgets.isEmpty
                   ? null
-                  : Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontStyle: hasArea ? null : FontStyle.italic,
-                      ),
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: subtitleWidgets,
                     ),
+              isThreeLine: subtitleWidgets.length > 1,
               trailing: trailing,
             ),
           );
@@ -148,23 +166,50 @@ class _PlantListThumbnail extends StatelessWidget {
   }
 }
 
-class _PlantSizeLabel extends StatelessWidget {
-  const _PlantSizeLabel({required this.plant});
+class _PlantHardinessLabel extends StatelessWidget {
+  const _PlantHardinessLabel({required this.plant});
+
+  static const _reservedWidth = 56.0;
 
   final Plant plant;
 
   @override
   Widget build(BuildContext context) {
-    final size = plant.heightDescription;
-    if (size == null || size.isEmpty) return const SizedBox.shrink();
+    final hardiness = (plant.hardinessLabel?.isNotEmpty == true
+            ? plant.hardinessLabel
+            : plant.hardiness)
+        ?.trim();
+    final hasHardiness = hardiness != null && hardiness.isNotEmpty;
 
-    return Text(
-      size,
-      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-        color: Theme.of(context).colorScheme.primary,
-      ),
+    return SizedBox(
+      width: _reservedWidth,
+      child: hasHardiness
+          ? Text(
+              hardiness,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.right,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            )
+          : null,
     );
   }
+}
+
+String? _plantFloweringPeriod(Plant plant) {
+  final period = plant.floweringPeriod?.trim();
+  if (period != null && period.isNotEmpty) return period;
+
+  final begin = plant.flowerBegin?.trim();
+  final end = plant.flowerEnd?.trim();
+  if (begin != null && begin.isNotEmpty && end != null && end.isNotEmpty) {
+    return '$begin à $end';
+  }
+  return begin?.isNotEmpty == true
+      ? begin
+      : (end?.isNotEmpty == true ? end : null);
 }
 
 class _OpenContainerWrapper extends StatelessWidget {

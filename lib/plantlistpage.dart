@@ -16,12 +16,17 @@ class PlantListPage extends StatefulWidget {
     this.onPlantSaved,
     this.scraperApi,
     this.showBackButton = true,
+    this.currentMonth,
   });
 
   final List<Plant> plantList;
   final ValueChanged<Plant>? onPlantSaved;
   final PlantScraperApi? scraperApi;
   final bool showBackButton;
+
+  /// Month (1-12) used by the "En fleur" and "À tailler" quick filters.
+  /// Defaults to the current month.
+  final int? currentMonth;
 
   @override
   State<PlantListPage> createState() => _PlantListPageState();
@@ -32,6 +37,7 @@ class _PlantListPageState extends State<PlantListPage> {
 
   late List<Plant> _plantList;
   _PlantFilters _filters = const _PlantFilters();
+  Set<_PlantQuickFilter> _quickFilters = const {};
   final TextEditingController _searchController = TextEditingController();
   late final FocusNode _searchFocusNode;
   String _searchQuery = '';
@@ -94,25 +100,21 @@ class _PlantListPageState extends State<PlantListPage> {
       _filters.floweringMonths.isNotEmpty ||
           _filters.floweringSeasons.isNotEmpty,
       _filters.minimumTemperature != null,
+      _quickFilters.isNotEmpty,
     ].where((isActive) => isActive).length;
   }
 
-  void _toggleExposure(String? exposure) {
-    final selectedExposures = Set<String>.of(_filters.exposure);
-    if (exposure == null) {
-      selectedExposures.clear();
-    } else if (!selectedExposures.add(exposure)) {
-      selectedExposures.remove(exposure);
-    }
-
+  void _toggleQuickFilter(_PlantQuickFilter filter) {
     setState(() {
-      _filters = _copyFilters(exposure: selectedExposures);
+      _quickFilters = Set<_PlantQuickFilter>.of(_quickFilters);
+      if (!_quickFilters.add(filter)) _quickFilters.remove(filter);
     });
   }
 
   void _resetFilters() {
     setState(() {
       _filters = _PlantFilters(sortOrder: _filters.sortOrder);
+      _quickFilters = const {};
     });
   }
 
@@ -187,14 +189,13 @@ class _PlantListPageState extends State<PlantListPage> {
             ),
           ),
 
-          // FILTRES RAPIDES D'EXPOSITION //
+          // FILTRES RAPIDES //
           SliverToBoxAdapter(
-            child: _QuickExposureFilters(
-              exposures: _availableExposures,
-              selectedExposures: _filters.exposure,
+            child: _QuickPlantFilters(
+              selectedFilters: _quickFilters,
               plantCount: _plantList.length,
               activeFilterCount: _activeFilterCount,
-              onExposureSelected: _toggleExposure,
+              onFilterToggled: _toggleQuickFilter,
               onClearFilters: _resetFilters,
             ),
           ),
@@ -283,11 +284,39 @@ class _PlantListPageState extends State<PlantListPage> {
           _matchesSelectedValue(_filters.foliage, plant.persistence) &&
           _matchesSelectedHeight(plant) &&
           _matchesSelectedFloweringPeriod(plant.floweringPeriod) &&
-          _matchesMinimumHardiness(plant);
+          _matchesMinimumHardiness(plant) &&
+          _matchesQuickFilters(plant);
     }).toList();
 
     filteredPlants.sort(_comparePlants);
     return filteredPlants;
+  }
+
+  int get _currentMonth => widget.currentMonth ?? DateTime.now().month;
+
+  bool _matchesQuickFilters(Plant plant) {
+    for (final filter in _quickFilters) {
+      switch (filter) {
+        case _PlantQuickFilter.tender:
+          final temperature = plant.hardinessTemperatureCelsius;
+          if (temperature == null || temperature < _tenderHardinessCelsius) {
+            return false;
+          }
+        case _PlantQuickFilter.flowering:
+          if (!floweringMonthsForPeriod(
+            plant.floweringPeriod,
+          ).contains(_currentMonth)) {
+            return false;
+          }
+        case _PlantQuickFilter.pruning:
+          if (!floweringMonthsForPeriod(
+            plant.pruningPeriod,
+          ).contains(_currentMonth)) {
+            return false;
+          }
+      }
+    }
+    return true;
   }
 
   bool _matchesSearchQuery(Plant plant) {
@@ -601,6 +630,20 @@ int? _latestFloweringMonth(Plant plant) {
 }
 
 // FILTRES ET TRI //
+
+/// Quick filters shown as chips above the plant list.
+enum _PlantQuickFilter {
+  tender('Frileuses'),
+  flowering('En fleur'),
+  pruning('À tailler');
+
+  const _PlantQuickFilter(this.label);
+
+  final String label;
+}
+
+/// Plants whose hardiness temperature is this value or warmer are "frileuses".
+const double _tenderHardinessCelsius = -4;
 
 class _PlantFilters {
   const _PlantFilters({
@@ -1047,21 +1090,19 @@ class _PlantSearchAndFilterBar extends StatelessWidget {
   }
 }
 
-class _QuickExposureFilters extends StatelessWidget {
-  const _QuickExposureFilters({
-    required this.exposures,
-    required this.selectedExposures,
+class _QuickPlantFilters extends StatelessWidget {
+  const _QuickPlantFilters({
+    required this.selectedFilters,
     required this.plantCount,
     required this.activeFilterCount,
-    required this.onExposureSelected,
+    required this.onFilterToggled,
     required this.onClearFilters,
   });
 
-  final List<String> exposures;
-  final Set<String> selectedExposures;
+  final Set<_PlantQuickFilter> selectedFilters;
   final int plantCount;
   final int activeFilterCount;
-  final ValueChanged<String?> onExposureSelected;
+  final ValueChanged<_PlantQuickFilter> onFilterToggled;
   final VoidCallback onClearFilters;
 
   @override
@@ -1071,7 +1112,7 @@ class _QuickExposureFilters extends StatelessWidget {
       child: ListView.builder(
         padding: const EdgeInsets.symmetric(horizontal: 24),
         scrollDirection: Axis.horizontal,
-        itemCount: exposures.length + 1,
+        itemCount: _PlantQuickFilter.values.length + 1,
         itemBuilder: (context, index) {
           if (index == 0) {
             return AppFilterChip(
@@ -1081,11 +1122,12 @@ class _QuickExposureFilters extends StatelessWidget {
             );
           }
 
-          final exposure = exposures[index - 1];
+          final filter = _PlantQuickFilter.values[index - 1];
           return AppFilterChip(
-            label: Text(exposure),
-            selected: selectedExposures.contains(exposure),
-            onSelected: (_) => onExposureSelected(exposure),
+            key: ValueKey('quick-filter-${filter.name}'),
+            label: Text(filter.label),
+            selected: selectedFilters.contains(filter),
+            onSelected: (_) => onFilterToggled(filter),
           );
         },
       ),

@@ -3,7 +3,6 @@ import 'package:app_jar/admin_page.dart';
 import 'package:app_jar/model.dart';
 import 'package:app_jar/plant.dart';
 import 'package:app_jar/plantlistpage.dart';
-import 'package:app_jar/widgets/collection_summary_card.dart';
 import 'package:app_jar/widgets/home_action_card.dart';
 import 'package:app_jar/widgets/weather_alert_card.dart';
 import 'package:flutter/material.dart';
@@ -31,7 +30,6 @@ class _HomePageState extends State<HomePage> {
         final colors = Theme.of(context).colorScheme;
         final pages = [
           _HomeContent(
-            count: model.plantList.length,
             plants: model.plantList,
             weatherRefreshKey: _weatherRefreshKey,
             onOpenAdmin: () {
@@ -147,7 +145,6 @@ class _HomePageState extends State<HomePage> {
 
 class _HomeContent extends StatelessWidget {
   const _HomeContent({
-    required this.count,
     required this.plants,
     required this.weatherRefreshKey,
     required this.onOpenAdmin,
@@ -156,7 +153,6 @@ class _HomeContent extends StatelessWidget {
     required this.packageInfo,
   });
 
-  final int count;
   final List<Plant> plants;
   final int weatherRefreshKey;
   final VoidCallback onOpenAdmin;
@@ -211,12 +207,6 @@ class _HomeContent extends StatelessWidget {
               key: ValueKey(weatherRefreshKey),
               plants: plants,
               onConfigureLocation: onOpenAdmin,
-            ),
-            const SizedBox(height: 16),
-            CollectionSummaryCard(
-              title: 'Votre collection',
-              description: '$count plantes disponibles',
-              icon: Icons.eco_outlined,
             ),
             const SizedBox(height: 24),
             Text('Explorer', style: textTheme.titleLarge),

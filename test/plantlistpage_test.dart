@@ -66,10 +66,13 @@ void main() {
             Plant(
               name: 'Monstera',
               area: 'Séjour',
-              scientificName: 'Monstera deliciosa',
               imageUrl: 'https://example.test/monstera.jpg',
             ),
-            Plant(name: 'Hosta', scientificName: 'Hosta plantaginea'),
+            Plant(
+              name: 'Hosta',
+              floweringPeriod: 'Juin à Août',
+              hardinessLabel: 'Rustique (-20°C)',
+            ),
           ],
         ),
       ),
@@ -96,7 +99,63 @@ void main() {
       AppTheme.light.colorScheme.primary,
     );
     expect(find.text('Séjour'), findsOneWidget);
-    expect(find.text('Hosta plantaginea'), findsOneWidget);
+    expect(find.text('Monstera deliciosa'), findsNothing);
+    expect(find.text('Juin à Août'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('plant-flowering-bars-Hosta')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('plant-flowering-bars-Monstera')),
+      findsNothing,
+    );
+    final juneBar = tester.widget<Container>(
+      find.byKey(const ValueKey('flowering-month-6')),
+    );
+    final novemberBar = tester.widget<Container>(
+      find.byKey(const ValueKey('flowering-month-11')),
+    );
+    final listColors = Theme.of(
+      tester.element(find.byKey(const ValueKey('flowering-month-6'))),
+    ).colorScheme;
+    expect(
+      (juneBar.decoration! as BoxDecoration).color,
+      listColors.primary,
+    );
+    expect(
+      (novemberBar.decoration! as BoxDecoration).color,
+      listColors.surfaceContainerHigh,
+    );
+    expect(find.text('Rustique (-20°C)'), findsOneWidget);
+    final monsteraTrailing = tester
+        .widget<ListTile>(
+          find.ancestor(
+            of: find.text('Monstera'),
+            matching: find.byType(ListTile),
+          ),
+        )
+        .trailing!;
+    expect(tester.getSize(find.byWidget(monsteraTrailing)).width, 56.0);
+    expect(
+      find.descendant(of: find.byWidget(monsteraTrailing), matching: find.text('Rustique (-20°C)')),
+      findsNothing,
+    );
+    final hostaTrailing = tester
+        .widget<ListTile>(
+          find.ancestor(
+            of: find.text('Hosta'),
+            matching: find.byType(ListTile),
+          ),
+        )
+        .trailing!;
+    expect(tester.getSize(find.byWidget(hostaTrailing)).width, 56.0);
+    expect(
+      find.descendant(
+        of: find.byWidget(hostaTrailing),
+        matching: find.text('Rustique (-20°C)'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('returning from a plant detail does not restore search focus', (
@@ -252,42 +311,82 @@ void main() {
     expect(find.text('Filtres'), findsOneWidget);
   });
 
-  testWidgets('quick exposure chips filter and reset the collection', (
+  testWidgets('quick chips filter tender, flowering and pruning plants', (
     tester,
   ) async {
-    const plants = [
-      Plant(name: 'Rose', exposure: 'Soleil'),
-      Plant(name: 'Hosta', exposure: 'Ombre'),
+    final plants = [
+      PlantDataNormalizer.normalize(
+        const Plant(
+          name: 'Oleander',
+          exposure: 'Soleil',
+          hardiness: "Jusqu'à -2°C (zone USDA 9b)",
+          floweringPeriod: 'Juin à Août',
+        ),
+      ),
+      PlantDataNormalizer.normalize(
+        const Plant(
+          name: 'Rose',
+          exposure: 'Soleil',
+          persistence: 'Persistant',
+          hardiness: "Jusqu'à -15°C (zone USDA 7b)",
+          floweringPeriod: 'Juin à Août',
+          pruningPeriod: 'Mars à Avril',
+        ),
+      ),
+      PlantDataNormalizer.normalize(
+        const Plant(
+          name: 'Hosta',
+          exposure: 'Ombre',
+          persistence: 'Caduc',
+          hardiness: "Jusqu'à -20°C (zone USDA 6b)",
+          floweringPeriod: 'Janvier à Février',
+          pruningPeriod: 'Juin à Juillet',
+        ),
+      ),
     ];
     await tester.pumpWidget(
-      const MaterialApp(home: PlantListPage(plantList: plants)),
+      MaterialApp(
+        home: PlantListPage(plantList: plants, currentMonth: 6),
+      ),
     );
 
+    final chipContext = tester.element(find.byType(FilterChip).first);
     final filterChip = tester.widget<FilterChip>(find.byType(FilterChip).first);
-    expect(filterChip.backgroundColor, Colors.transparent);
+    expect(
+      filterChip.backgroundColor,
+      Theme.of(chipContext).colorScheme.surfaceContainerLowest,
+    );
     expect(
       filterChip.padding,
       const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     );
-    expect(filterChip.shape, isA<RoundedRectangleBorder>());
     expect(
-      find.descendant(
-        of: find.byType(AppFilterChip).first,
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is Padding && widget.padding == const EdgeInsets.all(2),
-        ),
-      ),
-      findsOneWidget,
+      filterChip.shape,
+      RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     );
+    expect(filterChip.side, BorderSide.none);
+    expect(_visiblePlantNames(tester), ['Hosta', 'Oleander', 'Rose']);
 
-    await tester.tap(find.text('Soleil'));
+    await tester.tap(find.byKey(const ValueKey('quick-filter-tender')));
     await tester.pumpAndSettle();
-    expect(_visiblePlantNames(tester), ['Rose']);
+    expect(_visiblePlantNames(tester), ['Oleander']);
 
-    await tester.tap(find.text('Toutes (2)'));
+    await tester.tap(find.text('Toutes (3)'));
     await tester.pumpAndSettle();
-    expect(_visiblePlantNames(tester), ['Hosta', 'Rose']);
+    expect(_visiblePlantNames(tester), ['Hosta', 'Oleander', 'Rose']);
+
+    await tester.tap(find.byKey(const ValueKey('quick-filter-flowering')));
+    await tester.pumpAndSettle();
+    expect(_visiblePlantNames(tester), ['Oleander', 'Rose']);
+
+    await tester.tap(find.byKey(const ValueKey('quick-filter-pruning')));
+    await tester.pumpAndSettle();
+    expect(_visiblePlantNames(tester), isEmpty);
+    expect(find.text('Aucune plante ne correspond aux filtres.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('quick-filter-pruning')));
+    await tester.pumpAndSettle();
+    expect(_visiblePlantNames(tester), ['Oleander', 'Rose']);
   });
 
   testWidgets('filters by exposure and foliage, then sorts by name', (
@@ -574,7 +673,7 @@ Future<void> _expandSection(WidgetTester tester, String title) async {
 
 Future<void> _selectHardinessChip(WidgetTester tester, String label) async {
   await _expandSection(tester, 'Rusticité');
-  final chip = find.text(label);
+  final chip = find.widgetWithText(AppFilterChip, label);
   await tester.ensureVisible(chip);
   await tester.pumpAndSettle();
   await tester.tap(chip);

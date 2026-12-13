@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import 'plant.dart';
 import 'plant_data.dart';
+import 'widgets/plant_period_timeline.dart';
 import 'widgets/plant_thumbnail.dart';
 
 class MyPlantPage extends StatelessWidget {
@@ -66,6 +67,8 @@ class MyPlantCaracteristics extends StatelessWidget {
     final timelineLabel = floweringMonths.isNotEmpty
         ? floweringPeriod
         : _clean(flowerDates);
+    final pruningPeriod = _clean(plant.pruningPeriod);
+    final pruningMonths = floweringMonthsForPeriod(pruningPeriod);
     final pruningDescription = _clean(plant.pruningDescription);
 
     final metrics = <_PlantMetric>[
@@ -127,7 +130,8 @@ class MyPlantCaracteristics extends StatelessWidget {
         _buildRows([
           _PlantField('Période de plantation', plant.plantingPeriod),
           _PlantField('Taille', plant.pruning),
-          _PlantField('Période de taille', plant.pruningPeriod),
+          if (pruningMonths.isEmpty)
+            _PlantField('Période de taille', plant.pruningPeriod),
           _PlantField('Conseils de taille', pruningDescription),
         ]),
       ),
@@ -192,12 +196,30 @@ class MyPlantCaracteristics extends StatelessWidget {
                       ),
                     ),
                   ),
-                if (timelineMonths.isNotEmpty && timelineLabel != null)
+                if (timelineMonths.isNotEmpty && timelineLabel != null) ...[
                   Padding(
                     padding: const EdgeInsets.only(bottom: 24),
-                    child: _FloweringPeriodCard(
+                    child: PlantPeriodTimeline(
+                      label: 'Période de floraison',
                       period: timelineLabel,
                       months: timelineMonths,
+                      headerKey: const ValueKey('flowering-period-header'),
+                      monthKeyPrefix: 'flowering',
+                      activeLabel: 'floraison',
+                      inactiveLabel: 'hors floraison',
+                    ),
+                  ),
+                ],
+                if (pruningMonths.isNotEmpty && pruningPeriod != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    child: PlantPeriodTimeline(
+                      label: 'Période de taille',
+                      period: pruningPeriod,
+                      months: pruningMonths,
+                      monthKeyPrefix: 'pruning',
+                      activeLabel: 'taille',
+                      inactiveLabel: 'hors taille',
                     ),
                   ),
                 for (final section in sections)
@@ -534,104 +556,6 @@ class _MetricCard extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _FloweringPeriodCard extends StatelessWidget {
-  const _FloweringPeriodCard({required this.period, required this.months});
-
-  final String period;
-  final Set<int> months;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-
-    return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      color: colors.surfaceContainerLowest,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              key: const ValueKey('flowering-period-header'),
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: Text(
-                    'Période de floraison',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  flex: 2,
-                  child: Text(
-                    period,
-                    textAlign: TextAlign.end,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                for (var month = 1; month <= 12; month++)
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 1),
-                      child: Semantics(
-                        label:
-                            '${plantMonthShortNames[month - 1]}: '
-                            '${months.contains(month) ? 'floraison' : 'hors floraison'}',
-                        child: Container(
-                          key: ValueKey('flowering-month-$month'),
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: months.contains(month)
-                                ? colors.primary
-                                : colors.surfaceContainerHigh,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                for (final month in plantMonthShortNames)
-                  Expanded(
-                    child: Text(
-                      month,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                        fontSize: 9,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ),
       ),
     );
   }

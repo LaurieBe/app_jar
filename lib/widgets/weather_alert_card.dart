@@ -105,26 +105,86 @@ class _WeatherAlertCardState extends State<WeatherAlertCard> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final content = _isLoading ||
+            _needsPostalCode ||
+            _errorMessage != null ||
+            _forecast == null
+        ? null
+        : _resolveContent(_forecast!);
     return Card(
-      color: _forecast == null
-          ? colors.surfaceContainerLowest
-          : const Color(0xFFFFF0E3),
+      color: content?.style.background ?? colors.surfaceContainerLowest,
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         key: const ValueKey('weather-alert-card'),
-        onTap: _forecast == null ? null : _openDetails,
+        onTap: content == null ? null : _openDetails,
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: _buildContent(context),
+          child: _buildContent(context, content),
         ),
       ),
     );
   }
 
-  Widget _buildContent(BuildContext context) {
+  /// Contenu de la carte : chaque situation apporte ses textes et sa
+  /// palette (bleu sans alerte, orange en cas d'alerte).
+  _WeatherCardContent _resolveContent(WeatherForecast forecast) {
+    final colors = Theme.of(context).colorScheme;
+    final blue = _WeatherCardStyle(
+      background: colors.primaryFixed,
+      content: colors.onPrimaryContainer,
+    );
+    final orange = _WeatherCardStyle(
+      background: colors.errorContainer,
+      content: colors.onErrorContainer,
+    );
+
+    final riskPlants = _sensitivePlants(forecast);
+    final firstRiskDay = _firstRiskDay(forecast);
+    final hasHighRisk = riskPlants.any(
+      (risk) => risk.level == PlantWeatherRiskLevel.high,
+    );
+    final allPlantsWithoutHardiness =
+        widget.plants.isNotEmpty &&
+        forecast.plantsWithoutHardinessCount == widget.plants.length;
+
+    if (firstRiskDay == null) {
+      return _WeatherCardContent(
+        style: blue,
+        title: allPlantsWithoutHardiness
+            ? 'Rusticité à compléter'
+            : 'Pas de gel annoncé',
+        subtitle: allPlantsWithoutHardiness
+            ? 'Les plantes ne peuvent pas encore être évaluées'
+            : 'Aucun risque pour les 4 prochains jours',
+        details: 'Voir les prévisions',
+      );
+    }
+
+    final details =
+        '${riskPlants.length} plante(s) sensible(s) · Voir l’alerte';
+    if (hasHighRisk) {
+      return _WeatherCardContent(
+        style: orange,
+        title: 'Un coup de froid arrive',
+        subtitle: 'Dès ${formatWeatherDay(firstRiskDay.date).toLowerCase()} · '
+            '${formatWeatherTemperature(firstRiskDay.minimumTemperatureCelsius)}',
+        details: details,
+      );
+    }
+
+    return _WeatherCardContent(
+      style: orange,
+      title: 'Froid à surveiller',
+      subtitle: 'Dès ${formatWeatherDay(firstRiskDay.date).toLowerCase()} · '
+          '${formatWeatherTemperature(firstRiskDay.minimumTemperatureCelsius)}',
+      details: details,
+    );
+  }
+
+  Widget _buildContent(BuildContext context, _WeatherCardContent? content) {
     if (_isLoading) {
       return const Row(
         children: [
@@ -156,72 +216,48 @@ class _WeatherAlertCardState extends State<WeatherAlertCard> {
       );
     }
 
-    final forecast = _forecast!;
-    final riskPlants = _sensitivePlants(forecast);
-    final firstRiskDay = _firstRiskDay(forecast);
-    final hasHighRisk = riskPlants.any(
-      (risk) => risk.level == PlantWeatherRiskLevel.high,
-    );
-    final allPlantsWithoutHardiness =
-        widget.plants.isNotEmpty &&
-        forecast.plantsWithoutHardinessCount == widget.plants.length;
-    final title = firstRiskDay == null
-        ? allPlantsWithoutHardiness
-              ? 'Rusticité à compléter'
-              : 'Pas de gel annoncé'
-        : hasHighRisk
-        ? 'Un coup de froid arrive'
-        : 'Froid à surveiller';
-    final subtitle = firstRiskDay == null
-        ? allPlantsWithoutHardiness
-              ? 'Les plantes ne peuvent pas encore être évaluées'
-              : 'Aucun risque pour les 4 prochains jours'
-        : 'Dès ${formatWeatherDay(firstRiskDay.date).toLowerCase()} · '
-              '${formatWeatherTemperature(firstRiskDay.minimumTemperatureCelsius)}';
-    final details = riskPlants.isEmpty
-        ? 'Voir les prévisions'
-        : '${riskPlants.length} plante(s) sensible(s) · Voir l’alerte';
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
+    final card = content!;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(
-          Icons.ac_unit,
-          color: firstRiskDay == null
-              ? Theme.of(context).colorScheme.primary
-              : const Color(0xFF9E3F00),
-        ),
+        Icon(Icons.ac_unit, color: card.style.content),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                title,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: firstRiskDay == null
-                      ? Theme.of(context).colorScheme.onSurface
-                      : const Color(0xFF8F3900),
+                card.title,
+                style: textTheme.titleMedium?.copyWith(
+                  color: card.style.content,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 2),
-              Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+              Text(
+                card.subtitle,
+                style: textTheme.bodySmall?.copyWith(
+                  color: card.style.content.withValues(alpha: 0.8),
+                ),
+              ),
               const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
                     child: Text(
-                      details,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.primary,
+                      card.details,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: card.style.content,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),
                   Icon(
                     Icons.arrow_forward_rounded,
-                    color: Theme.of(context).colorScheme.primary,
+                    color: card.style.content,
                     size: 20,
                   ),
                 ],
@@ -255,6 +291,27 @@ class _WeatherAlertCardState extends State<WeatherAlertCard> {
     }
     return null;
   }
+}
+
+class _WeatherCardStyle {
+  const _WeatherCardStyle({required this.background, required this.content});
+
+  final Color background;
+  final Color content;
+}
+
+class _WeatherCardContent {
+  const _WeatherCardContent({
+    required this.style,
+    required this.title,
+    required this.subtitle,
+    required this.details,
+  });
+
+  final _WeatherCardStyle style;
+  final String title;
+  final String subtitle;
+  final String details;
 }
 
 class _MessageContent extends StatelessWidget {

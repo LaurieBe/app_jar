@@ -1,4 +1,5 @@
 {
     "cmake.sourceDirectory": "C:/Users/Laurie/Documents/app_jar/linux",
-    "python-envs.defaultEnvManager": "ms-python.python:system"
+    "python-envs.defaultEnvManager": "ms-python.python:system",
+    "python.terminal.useEnvFile": true
 }

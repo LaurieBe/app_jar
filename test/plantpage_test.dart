@@ -23,6 +23,7 @@ void main() {
         growth: 'Modérée',
         hardiness: "Jusqu'à -18°C (zone USDA 7a)",
         floweringPeriod: 'Juin à Août',
+        pruningPeriod: 'Mars à Avril',
         area: 'Terrasse',
         type: 'Arbuste',
         comment: 'Une plante adaptée au jardin.',
@@ -99,6 +100,27 @@ void main() {
     expect(
       (tester.widget<Container>(september).decoration! as BoxDecoration).color,
       colors.surfaceContainerHigh,
+    );
+    expect(find.text('Période de taille'), findsOneWidget);
+    expect(find.text('Mars à Avril'), findsOneWidget);
+    final marchPruning = find.byKey(const ValueKey('pruning-month-3'));
+    final junePruning = find.byKey(const ValueKey('pruning-month-6'));
+    expect(
+      (tester.widget<Container>(marchPruning).decoration! as BoxDecoration)
+          .color,
+      colors.primary,
+    );
+    expect(
+      (tester.widget<Container>(junePruning).decoration! as BoxDecoration)
+          .color,
+      colors.surfaceContainerHigh,
+    );
+    expect(
+      tester.getBottomRight(find.byKey(const ValueKey('pruning-month-3'))).dy,
+      greaterThan(
+        tester.getBottomRight(find.byKey(const ValueKey('flowering-month-6')))
+            .dy,
+      ),
     );
     expect(find.text('Description'), findsOneWidget);
     expect(tester.takeException(), isNull);

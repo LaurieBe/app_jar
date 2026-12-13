@@ -211,12 +211,36 @@ class _WeatherAlertPageState extends State<WeatherAlertPage> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final textTheme = theme.textTheme;
+    // Bleu sans alerte, orange dès qu'un risque est prévu.
+    final style = alertDay == null
+        ? _RiskSummaryStyle(
+            colors.primaryContainer,
+            colors.onPrimaryContainer,
+          )
+        : _RiskSummaryStyle(
+            colors.errorContainer,
+            colors.onErrorContainer,
+          );
+    final headline = alertDay == null
+        ? allPlantsWithoutHardiness
+              ? 'SEUILS DE RUSTICITÉ À COMPLÉTER'
+              : 'MÉTÉO DES PLANTES'
+        : severeRisk
+        ? 'RISQUE DE FROID · ${formatWeatherDay(alertDay.date).toUpperCase()}'
+        : 'VIGILANCE AU FROID · ${formatWeatherDay(alertDay.date).toUpperCase()}';
+    final message = alertDay == null
+        ? allPlantsWithoutHardiness
+              ? 'Les prévisions ne permettent pas encore d’évaluer le risque.'
+              : 'Aucun risque sous les seuils de rusticité prévu dans les 4 prochains jours.'
+        : 'La minimale descend jusqu’à '
+              '${formatWeatherTemperature(alertDay.minimumTemperatureCelsius)} '
+              '${formatWeatherDay(alertDay.date).toLowerCase()}.';
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: colors.errorContainer,
+        color: style.background,
         borderRadius: BorderRadius.circular(22),
       ),
       child: Column(
@@ -224,39 +248,30 @@ class _WeatherAlertPageState extends State<WeatherAlertPage> {
         children: [
           Row(
             children: [
-              Icon(Icons.ac_unit, color: colors.onErrorContainer, size: 18),
+              Icon(Icons.ac_unit, color: style.content, size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  alertDay == null
-                      ? allPlantsWithoutHardiness
-                            ? 'SEUILS DE RUSTICITÉ À COMPLÉTER'
-                            : 'MÉTÉO DES PLANTES'
-                      : severeRisk
-                      ? 'RISQUE DE FROID · ${formatWeatherDay(alertDay.date).toUpperCase()}'
-                      : 'VIGILANCE AU FROID · ${formatWeatherDay(alertDay.date).toUpperCase()}',
-                  style: textTheme.labelSmall?.copyWith(color: colors.onErrorContainer,fontWeight: FontWeight.w700,),
+                  headline,
+                  style: textTheme.labelSmall?.copyWith(
+                    color: style.content,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 10),
           Text(
-            alertDay == null
-                ? allPlantsWithoutHardiness
-                      ? 'Les prévisions ne permettent pas encore d’évaluer le risque.'
-                      : 'Aucun risque sous les seuils de rusticité prévu dans les 4 prochains jours.'
-                : 'La minimale descend jusqu’à '
-                      '${formatWeatherTemperature(alertDay.minimumTemperatureCelsius)} '
-                      '${formatWeatherDay(alertDay.date).toLowerCase()}.',
-            style: textTheme.bodyMedium?.copyWith(color: colors.onErrorContainer,),
+            message,
+            style: textTheme.bodyMedium?.copyWith(color: style.content),
           ),
           if (sensitivePlantCount > 0) ...[
             const SizedBox(height: 8),
             Text(
               '$sensitivePlantCount plante(s) sensible(s) · '
               '${severeRisk ? 'À mettre à l’abri' : 'Voir les précautions'}',
-              style: textTheme.labelSmall?.copyWith(color: colors.onErrorContainer),
+              style: textTheme.labelSmall?.copyWith(color: style.content),
             ),
           ],
         ],
@@ -372,6 +387,13 @@ class _ForecastDayCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _RiskSummaryStyle {
+  const _RiskSummaryStyle(this.background, this.content);
+
+  final Color background;
+  final Color content;
 }
 
 class _PlantAlert {
