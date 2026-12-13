@@ -260,4 +260,31 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('details section is collapsible with clickable source', (
+    tester,
+  ) async {
+    const plant = Plant(
+      name: 'Rosier',
+      sourceUrl: 'https://example.com/rosier',
+      imageUrl: 'https://example.com/rosier.jpg',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: MyPlantPage(plantList: [plant], index: 0)),
+    );
+
+    expect(find.text('Détails'), findsOneWidget);
+    expect(find.text('Ma plante'), findsNothing);
+    expect(find.text('URL de l’image'), findsNothing);
+    expect(find.textContaining('rosier.jpg'), findsNothing);
+    expect(find.text('Source'), findsNothing);
+
+    await tester.tap(find.text('Détails'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Source'), findsOneWidget);
+    expect(find.text('https://example.com/rosier'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

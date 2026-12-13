@@ -5,6 +5,7 @@ import 'package:app_jar/database_helper.dart';
 import 'package:app_jar/model.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'plant.dart';
 import 'plant_data.dart';
@@ -138,13 +139,12 @@ class MyPlantCaracteristics extends StatelessWidget {
             ),
         ]),
       ),
-      _buildSection(
+      _buildDetailsSection(
         context,
-        'Ma plante',
         _buildRows([
           _PlantField('Souhait', plant.wish),
-          _PlantField('Source', plant.sourceUrl),
-          _PlantField('URL de l’image', plant.imageUrl),
+          if (plant.sourceUrl?.trim().isNotEmpty == true)
+            _PlantLinkRow(label: 'Source', url: plant.sourceUrl!.trim()),
         ]),
       ),
     ];
@@ -300,7 +300,6 @@ class MyPlantCaracteristics extends StatelessWidget {
 
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-
     return Padding(
       padding: const EdgeInsets.only(bottom: 20),
       child: Column(
@@ -351,6 +350,48 @@ class MyPlantCaracteristics extends StatelessWidget {
       }
     }
     return rows;
+  }
+
+  /// Section « Détails » refermable : même carte que les autres sections,
+  /// mais le contenu est masqué par défaut.
+  Widget? _buildDetailsSection(BuildContext context, List<Widget> rows) {
+    if (rows.isEmpty) return null;
+
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final children = <Widget>[];
+    for (var i = 0; i < rows.length; i++) {
+      if (i > 0) {
+        children.add(
+          Divider(
+            height: 1,
+            indent: 16,
+            endIndent: 16,
+            color: colors.outlineVariant,
+          ),
+        );
+      }
+      children.add(rows[i]);
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Card(
+        margin: EdgeInsets.zero,
+        elevation: 0,
+        color: colors.surfaceContainerLowest,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        child: ExpansionTile(
+          tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+          childrenPadding: EdgeInsets.zero,
+          title: Text('Détails', style: theme.textTheme.titleMedium),
+          iconColor: colors.primary,
+          collapsedIconColor: colors.primary,
+          children: children,
+        ),
+      ),
+    );
   }
 }
 
@@ -617,6 +658,64 @@ class _PlantMetric {
 
   final String label;
   final String value;
+}
+
+/// Ligne avec le libellé en haut et le lien cliquable dessous, sur toute
+/// la largeur (les URL longues ne tiennent pas sur une colonne de droite).
+class _PlantLinkRow extends StatelessWidget {
+  const _PlantLinkRow({required this.label, required this.url});
+
+  final String label;
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 4),
+          InkWell(
+            onTap: () => _openUrl(context, url),
+            child: Text(
+              url,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.primary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Future<void> _openUrl(BuildContext context, String url) async {
+  final uri = Uri.tryParse(url);
+  if (uri == null || !uri.hasScheme) return;
+  try {
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (error, stackTrace) {
+    developer.log(
+      'Impossible d’ouvrir le lien "$url".',
+      error: error,
+      stackTrace: stackTrace,
+    );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Impossible d’ouvrir le lien.')),
+    );
+  }
 }
 
 class _PlantField {
