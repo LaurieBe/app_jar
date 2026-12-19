@@ -139,9 +139,10 @@ class PlantDirectScraper {
                       if (valeur == null || valeur.isEmpty) {
                         valeur = span.text.trim();
                       }
-                      plant[champ] = valeur.length > 300
-                          ? valeur.substring(0, 300)
-                          : valeur;
+                      final valeurNonNull = valeur!;
+                      plant[champ] = valeurNonNull.length > 300
+                          ? valeurNonNull.substring(0, 300)
+                          : valeurNonNull;
                       break;
                     }
                   }

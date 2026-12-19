@@ -1,168 +1,205 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:app_jar/plant.dart';
 import 'package:app_jar/plant_data.dart';
-import 'package:app_jar/plant_scraper_settings.dart';
-import 'package:http/http.dart' as http;
+import 'package:app_jar/plant_direct_scraper.dart';
 
+/// API de scraping qui utilise PlantDirectScraper en local.
+/// Conserve la même interface publique que l'ancienne version HTTP.
 class PlantScraperApi {
-  PlantScraperApi({http.Client? client, Uri? baseUri})
-    : _client = client ?? http.Client(),
-      _baseUri = baseUri == null
-          ? PlantScraperSettings.loadBaseUri()
-          : Future<Uri>.value(baseUri);
+  PlantScraperApi({PlantDirectScraper? scraper})
+      : _scraper = scraper ?? PlantDirectScraper();
 
-  static const _timeout = Duration(seconds: 8);
+  final PlantDirectScraper _scraper;
+  // État local des recherches en cours
+  final Map<String, _LocalSearch> _searches = {};
 
-  final http.Client _client;
-  final Future<Uri> _baseUri;
+  static const _estimatedSeconds = 5;
 
   Future<Duration> estimateSearchDuration() async {
-    final response = await _get(await _uri('/search/estimate'));
-    final body = jsonDecode(response.body);
-    if (body is! Map<String, dynamic> ||
-        body['estimated_seconds'] is! int ||
-        (body['estimated_seconds'] as int) <= 0) {
-      throw const FormatException('Durée estimée du scraper invalide.');
-    }
-
-    return Duration(seconds: body['estimated_seconds'] as int);
+    return const Duration(seconds: _estimatedSeconds);
   }
 
   Future<PlantScraperSearchStatus> startSearch(String query) async {
-    final response = await _request(
-      () async => _client.post(await _uri('/search', {'q': query.trim()})),
-      expectedStatusCode: 202,
-      timeoutMessage:
-          'Aucune confirmation de l’API après 8 secondes. Vérifie '
-          'que le serveur est démarré et que le téléphone et le PC sont sur '
-          'le même réseau.',
+    final searchId = _generateSearchId();
+    final search = _LocalSearch(
+      searchId: searchId,
+      query: query.trim(),
     );
-    return _parseSearchStatus(response.body);
+    _searches[searchId] = search;
+
+    // Lancer la recherche en arrière-plan
+    _runSearch(search);
+
+    return PlantScraperSearchStatus(
+      searchId: searchId,
+      status: 'queued',
+      phase: 'queued',
+      completed: 0,
+      total: 0,
+      estimatedDuration: const Duration(seconds: _estimatedSeconds),
+    );
   }
 
   Future<PlantScraperSearchStatus> getSearchStatus(String searchId) async {
-    final response = await _get(
-      await _uri('/search/${Uri.encodeComponent(searchId)}'),
-      timeoutMessage:
-          'La recherche a été acceptée, mais son statut ne peut '
-          'plus être récupéré. Vérifie la connexion au serveur.',
-    );
-    return _parseSearchStatus(response.body);
+    final search = _searches[searchId];
+    if (search == null) {
+      throw PlantScraperApiException('Recherche introuvable.');
+    }
+    return search.toStatus();
   }
 
   Future<Plant> loadPlantDetails(String searchId, int candidateId) async {
-    final response = await _get(
-      await _uri(
-        '/search/${Uri.encodeComponent(searchId)}/plants/$candidateId',
-      ),
-    );
-    return _parsePlants([jsonDecode(response.body)]).single;
+    final search = _searches[searchId];
+    if (search == null || search.candidates == null) {
+      throw PlantScraperApiException('Résultat de recherche introuvable.');
+    }
+
+    final candidates = search.candidates!;
+    if (candidateId < 0 || candidateId >= candidates.length) {
+      throw PlantScraperApiException('Candidat introuvable.');
+    }
+
+    final candidate = candidates[candidateId];
+    final plantData = await _scraper.scrapePlant(candidate.url);
+
+    if (plantData['nom_complet'] == null) {
+      throw PlantScraperApiException('Impossible de charger la fiche plante.');
+    }
+
+    return _parsePlant(plantData);
   }
 
   Future<List<Plant>> search(String query) async {
-    final response = await _get(await _uri('/search', {'q': query.trim()}));
-    return _parsePlants(jsonDecode(response.body));
+    // Method legacy - utilise searchAndScrape directement
+    final results = await _scraper.searchAndScrape(query.trim(), limit: 5);
+    return results
+        .where((r) => r['nom_complet'] != null)
+        .map((r) => _parsePlant(r))
+        .toList();
   }
 
-  List<PlantScraperCandidate> _parseCandidates(dynamic body) {
-    if (body is! List) {
-      throw const FormatException(
-        'Les résultats du catalogue doivent être une liste.',
-      );
-    }
+  void _runSearch(_LocalSearch search) async {
+    try {
+      search.status = 'running';
+      search.phase = 'catalogue';
 
-    return body.map((record) {
-      if (record is! Map<String, dynamic>) {
-        throw const FormatException('Un résultat du catalogue est invalide.');
+      final candidates = await _scraper.searchCandidates(search.query);
+      final limited = candidates.take(5).toList();
+
+      search.candidates = limited
+          .asMap()
+          .entries
+          .map((e) => _CandidateInfo(
+                id: e.key,
+                name: e.value['name']!,
+                url: e.value['url']!,
+              ))
+          .toList();
+      search.total = limited.length;
+
+      final plants = <Map<String, String?>>[];
+      for (var i = 0; i < limited.length; i++) {
+        search.phase = 'plant';
+        search.completed = i;
+
+        final candidate = limited[i];
+        final plant = await _scraper.scrapePlant(candidate['url']!);
+        plants.add(plant);
+
+        search.phase = 'scraping';
+        search.completed = i + 1;
+
+        if (i < limited.length - 1) {
+          await Future.delayed(const Duration(milliseconds: 1000));
+        }
       }
-      final id = record['id'];
-      final name = record['name'];
-      if (id is! int || id < 0 || name is! String || name.trim().isEmpty) {
-        throw const FormatException(
-          'Un résultat du catalogue ne contient pas les données requises.',
-        );
-      }
-      return PlantScraperCandidate(id: id, name: name);
-    }).toList();
+
+      search.status = 'completed';
+      search.phase = 'completed';
+      search.plants = plants;
+    } catch (e) {
+      search.status = 'failed';
+      search.error = e.toString();
+    }
   }
 
-  List<Plant> _parsePlants(dynamic body) {
-    if (body is! List) {
-      throw const FormatException('La réponse du scraper doit être une liste.');
-    }
-
-    return body.map((record) {
-      if (record is! Map<String, dynamic>) {
-        throw const FormatException('Une fiche plante est invalide.');
-      }
-      final name = record['nom_complet'];
-      if (name is! String || name.trim().isEmpty) {
-        throw const FormatException('Une fiche plante ne contient pas de nom.');
-      }
-
-      return PlantDataNormalizer.normalize(
-        Plant(
-          name: name,
-          scientificName: _asText(record['nom_latin']),
-          sourceUrl: _asText(record['url']),
-          imageUrl: _asText(record['image_url']),
-          heightDescription: _asText(record['hauteur']),
-          width: _asText(record['largeur']),
-          growth: _asText(record['croissance']),
-          exposure: _asText(record['exposition']),
-          hardiness: _asText(record['rusticite']),
-          ph: _asText(record['ph_sol']),
-          soil: _asText(record['type_sol']),
-          color: _asText(record['couleur_fleur']),
-          flowerScent: _asText(record['parfum']),
-          floweringPeriod: _asText(record['periode_floraison']),
-          inflorescenceType: _asText(record['type_inflorescence']),
-          persistence: _asText(record['persistance_feuillage']),
-          foliageColor: _asText(record['couleur_feuillage']),
-          plantingPeriod: _asText(record['periode_plantation']),
-          watering: _asText(record['humidite_sol']),
-          pruning: _asText(record['taille']),
-          pruningDescription: _asText(record['desc_taille']),
-          pruningPeriod: _asText(record['periode_taille']),
-          comment: _asText(record['description']),
-        ),
-      );
-    }).toList();
+  Plant _parsePlant(Map<String, String?> data) {
+    return PlantDataNormalizer.normalize(
+      Plant(
+        name: data['nom_complet']!,
+        scientificName: data['nom_latin'],
+        sourceUrl: data['url'],
+        imageUrl: data['image_url'],
+        heightDescription: data['hauteur'],
+        width: data['largeur'],
+        growth: data['croissance'],
+        exposure: data['exposition'],
+        hardiness: data['rusticite'],
+        ph: data['ph_sol'],
+        soil: data['type_sol'],
+        color: data['couleur_fleur'],
+        flowerScent: data['parfum'],
+        floweringPeriod: data['periode_floraison'],
+        inflorescenceType: data['type_inflorescence'],
+        persistence: data['persistance_feuillage'],
+        foliageColor: data['couleur_feuillage'],
+        plantingPeriod: data['periode_plantation'],
+        watering: data['humidite_sol'],
+        pruning: data['taille'],
+        pruningDescription: data['desc_taille'],
+        pruningPeriod: data['periode_taille'],
+        comment: data['description'],
+      ),
+    );
   }
 
-  PlantScraperSearchStatus _parseSearchStatus(String responseBody) {
-    final body = jsonDecode(responseBody);
-    if (body is! Map<String, dynamic>) {
-      throw const FormatException('Le statut de recherche est invalide.');
-    }
+  String _generateSearchId() {
+    final random = math.Random();
+    return List.generate(32, (_) => random.nextInt(16).toRadixString(16)).join();
+  }
 
-    final searchId = body['search_id'];
-    final status = body['status'];
-    final phase = body['phase'];
-    final completed = body['completed'];
-    final total = body['total'];
-    final estimatedSeconds = body['estimated_seconds'];
-    if (searchId is! String ||
-        status is! String ||
-        phase is! String ||
-        completed is! int ||
-        total is! int ||
-        estimatedSeconds is! int ||
-        estimatedSeconds <= 0 ||
-        !const {'queued', 'running', 'completed', 'failed'}.contains(status)) {
-      throw const FormatException('Le statut de recherche est incomplet.');
-    }
+  void close() {
+    // PlantDirectScraper gère ses propres clients HTTP
+  }
+}
 
-    final rawResults = body['results'];
-    final results = status == 'completed' ? _parseCandidates(rawResults) : null;
-    final error = body['error'];
-    if (status == 'failed' && error is! String) {
-      throw const FormatException(
-        'Le message d’échec de la recherche est absent.',
-      );
+class _CandidateInfo {
+  const _CandidateInfo({
+    required this.id,
+    required this.name,
+    required this.url,
+  });
+
+  final int id;
+  final String name;
+  final String url;
+}
+
+class _LocalSearch {
+  _LocalSearch({
+    required this.searchId,
+    required this.query,
+  });
+
+  final String searchId;
+  final String query;
+
+  String status = 'queued';
+  String phase = 'queued';
+  int completed = 0;
+  int total = 0;
+  String? error;
+  List<_CandidateInfo>? candidates;
+  List<Map<String, String?>>? plants;
+
+  PlantScraperSearchStatus toStatus() {
+    List<PlantScraperCandidate>? results;
+    if (status == 'completed' && candidates != null) {
+      results = candidates!
+          .map((c) => PlantScraperCandidate(id: c.id, name: c.name))
+          .toList();
     }
 
     return PlantScraperSearchStatus(
@@ -171,73 +208,11 @@ class PlantScraperApi {
       phase: phase,
       completed: completed,
       total: total,
-      estimatedDuration: Duration(seconds: estimatedSeconds),
+      estimatedDuration: const Duration(seconds: 5),
       results: results,
-      error: error is String ? error : null,
+      error: error,
     );
   }
-
-  Future<http.Response> _get(Uri uri, {String? timeoutMessage}) async {
-    return _request(
-      () => _client.get(uri),
-      expectedStatusCode: 200,
-      timeoutMessage: timeoutMessage,
-    );
-  }
-
-  Future<http.Response> _request(
-    Future<http.Response> Function() send, {
-    required int expectedStatusCode,
-    String? timeoutMessage,
-  }) async {
-    late final http.Response response;
-    try {
-      response = await send().timeout(_timeout);
-    } on TimeoutException {
-      throw PlantScraperApiException(
-        timeoutMessage ??
-            'Aucune réponse de l’API après 8 secondes. Vérifie que le serveur '
-                'est démarré et que le téléphone et le PC sont sur le même réseau.',
-      );
-    } on SocketException {
-      throw const PlantScraperApiException(
-        'API du scraper inaccessible. Vérifie son adresse, le réseau local et '
-        'que `python scrapper/api.py` est démarré sur le PC.',
-      );
-    } on http.ClientException {
-      throw const PlantScraperApiException(
-        'API du scraper inaccessible. Vérifie son adresse, le réseau local et '
-        'que `python scrapper/api.py` est démarré sur le PC.',
-      );
-    }
-
-    if (response.statusCode != expectedStatusCode) {
-      var message = 'Le scraper a répondu avec le code ${response.statusCode}.';
-      try {
-        final body = jsonDecode(response.body);
-        if (body is Map<String, dynamic> && body['error'] is String) {
-          message = body['error'] as String;
-        }
-      } on FormatException {
-        // Keep the HTTP status message when the server does not return JSON.
-      }
-      throw PlantScraperApiException(message);
-    }
-    return response;
-  }
-
-  Future<Uri> _uri(String path, [Map<String, String>? queryParameters]) async {
-    return (await _baseUri).replace(
-      path: path,
-      queryParameters: queryParameters,
-    );
-  }
-
-  void close() {
-    _client.close();
-  }
-
-  String? _asText(dynamic value) => value?.toString();
 }
 
 class PlantScraperSearchStatus {
