@@ -4,10 +4,8 @@ import 'dart:io';
 import 'package:app_jar/plant.dart';
 import 'package:app_jar/plant_data.dart';
 import 'dart:developer';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 
 class DatabaseHelper {
   static const _databaseVersion = 2;
@@ -30,22 +28,6 @@ class DatabaseHelper {
   }
 
   Future<Database> _initDatabase() async {
-    if (kIsWeb) {
-      databaseFactory = databaseFactoryFfiWeb;
-      const path = 'plantes.db';
-
-      if (!await databaseExists(path)) {
-        final data = await rootBundle.load('assets/plantes.db');
-        final bytes = data.buffer.asUint8List(
-          data.offsetInBytes,
-          data.lengthInBytes,
-        );
-        await databaseFactory.writeDatabaseBytes(path, bytes);
-      }
-
-      return _openDatabase(path);
-    }
-
     // Chemin de la base de données
     final appDir = await getApplicationDocumentsDirectory();
     final dbDir = Directory(join(appDir.path, 'databases'));

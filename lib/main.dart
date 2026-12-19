@@ -7,7 +7,6 @@ import 'package:app_jar/homepage.dart';
 import 'package:app_jar/model.dart';
 import 'package:app_jar/notification_service.dart';
 import 'package:app_jar/weather_alert_background.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:workmanager/workmanager.dart';
@@ -33,7 +32,7 @@ Future<void> main() async {
 /// arrière-plan et permission de notification. Une erreur ne bloque pas
 /// le démarrage de l'application.
 Future<void> _initializeFrostAlerts() async {
-  if (kIsWeb || !Platform.isAndroid) return;
+  if (!Platform.isAndroid) return;
 
   try {
     await FrostNotificationService.ensureInitialized();
