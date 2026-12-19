@@ -227,7 +227,7 @@ void main() {
     expect(focusNode.hasFocus, isFalse);
     expect(tester.testTextInput.isVisible, isFalse);
 
-    await tester.tap(find.text('Mes plantes'));
+    await tester.tap(find.byTooltip('Retour'));
     await tester.pumpAndSettle();
 
     expect(focusNode.hasFocus, isFalse);
