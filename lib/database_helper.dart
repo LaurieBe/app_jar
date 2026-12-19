@@ -3,12 +3,16 @@ import 'package:path/path.dart';
 import 'dart:io';
 import 'package:app_jar/plant.dart';
 import 'package:app_jar/plant_data.dart';
+import 'package:app_jar/plant_database_migration.dart';
+import 'package:app_jar/plant_individual.dart';
+import 'package:app_jar/plant_read_repository.dart';
+import 'package:app_jar/plant_variety.dart';
 import 'dart:developer';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 class DatabaseHelper {
-  static const _databaseVersion = 2;
+  static const _databaseVersion = 3;
 
   //Crée une instance unique de DatabaseHelper au démarrage, stockée dans _instance
   static final DatabaseHelper _instance = DatabaseHelper._internal();
@@ -59,11 +63,17 @@ class DatabaseHelper {
     final db = await openDatabase(
       path,
       version: _databaseVersion,
+      onConfigure: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON');
+      },
       onUpgrade: (db, oldVersion, newVersion) async {
         await _ensureImageUrlColumn(db);
         await _ensureNormalizedPlantColumns(db);
         if (oldVersion < _databaseVersion) {
           await _normalizeExistingPlants(db);
+          if (isPlantIndividualMigrationNeeded(oldVersion)) {
+            await PlantDatabaseMigration.migrate(db);
+          }
         }
       },
     );
@@ -147,6 +157,14 @@ class DatabaseHelper {
         );
       }
     });
+  }
+
+  Future<List<PlantVariety>> loadPlantVarietiesFromDB() async {
+    return PlantReadRepository(await database).loadVarieties();
+  }
+
+  Future<List<PlantIndividual>> loadPlantIndividualsFromDB() async {
+    return PlantReadRepository(await database).loadIndividuals();
   }
 
   Future<List<Plant>> loadPlantsFromDB() async {
