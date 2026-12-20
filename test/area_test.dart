@@ -36,6 +36,7 @@ void main() {
           ),
         ),
       );
+      await tester.pump();
 
       expect(find.text('Zones'), findsOneWidget);
       expect(find.text('Indoor'), findsOneWidget);
@@ -69,6 +70,7 @@ void main() {
           ),
         ),
       );
+      await tester.pump();
 
       expect(find.text('2'), findsWidgets);
       expect(find.text('zones'), findsOneWidget);
@@ -93,6 +95,7 @@ void main() {
           ),
         ),
       );
+      await tester.pump();
 
       expect(find.text('Sans zone'), findsOneWidget);
       expect(find.textContaining('Lavande'), findsWidgets);
@@ -109,6 +112,7 @@ void main() {
           ),
         ),
       );
+      await tester.pump();
 
       expect(
         find.text('Aucune zone renseignée pour vos plantes.'),
@@ -139,10 +143,25 @@ void main() {
           ),
         ),
       );
+      await tester.pump();
 
       expect(find.text('Serre'), findsOneWidget);
       expect(find.text('1 individu(s)'), findsOneWidget);
       expect(find.text('soleil, mi-ombre'), findsOneWidget);
+    });
+
+    testWidgets('has add button in app bar', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: MyAreaPage(
+            zones: [],
+            individualsWithZones: [],
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byIcon(Icons.add), findsOneWidget);
     });
   });
 }

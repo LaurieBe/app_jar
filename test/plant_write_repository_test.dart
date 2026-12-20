@@ -161,6 +161,18 @@ void main() {
       final links = await db.query('plant_individual_zones');
       expect(links, isEmpty);
     });
+    test('createZone throws ZoneNameExistsException on duplicate name', () async {
+      final db = await _createDatabase();
+      addTearDown(() => db.close());
+
+      final repo = PlantWriteRepository(db);
+      await repo.createZone(name: 'Ma Zone', setting: 'outdoor');
+
+      expect(
+        () => repo.createZone(name: 'Ma Zone', setting: 'indoor'),
+        throwsA(isA<ZoneNameExistsException>()),
+      );
+    });
   });
 }
 

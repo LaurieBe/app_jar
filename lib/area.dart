@@ -1,21 +1,78 @@
 import 'package:animations/animations.dart';
+import 'package:app_jar/database_helper.dart';
 import 'package:app_jar/plant_read_repository.dart';
+import 'package:app_jar/plant_write_repository.dart';
 import 'package:app_jar/zone.dart';
 import 'package:app_jar/zone_detail_page.dart';
+import 'package:app_jar/zone_form_page.dart';
 import 'package:flutter/material.dart';
 
-class MyAreaPage extends StatelessWidget {
-  const MyAreaPage({
-    required this.zones,
-    required this.individualsWithZones,
-    super.key,
-  });
+class MyAreaPage extends StatefulWidget {
+  const MyAreaPage({this.zones, this.individualsWithZones, super.key});
 
-  final List<Zone> zones;
-  final List<PlantIndividualWithZones> individualsWithZones;
+  final List<Zone>? zones;
+  final List<PlantIndividualWithZones>? individualsWithZones;
+
+  @override
+  State<MyAreaPage> createState() => _MyAreaPageState();
+}
+
+class _MyAreaPageState extends State<MyAreaPage> {
+  late Future<({List<Zone> zones, List<PlantIndividualWithZones> individuals})>
+  _dataFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _dataFuture = _loadData();
+  }
+
+  Future<({List<Zone> zones, List<PlantIndividualWithZones> individuals})>
+  _loadData() async {
+    // If data is provided via constructor (tests), use it
+    if (widget.zones != null && widget.individualsWithZones != null) {
+      return (zones: widget.zones!, individuals: widget.individualsWithZones!);
+    }
+    // Otherwise, load from database
+    final db = await DatabaseHelper().database;
+    final repo = PlantReadRepository(db);
+    final zones = await repo.loadZones();
+    final individuals = await repo.loadIndividualsWithZones();
+    return (zones: zones, individuals: individuals);
+  }
+
+  void _refresh() {
+    setState(() {
+      _dataFuture = _loadData();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    return FutureBuilder<
+      ({List<Zone> zones, List<PlantIndividualWithZones> individuals})
+    >(
+      future: _dataFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(body: Center(child: Text('Chargement...')));
+        }
+        if (snapshot.hasError) {
+          return Scaffold(
+            body: Center(child: Text('Erreur : ${snapshot.error}')),
+          );
+        }
+        final data = snapshot.data!;
+        return _buildContent(context, data.zones, data.individuals);
+      },
+    );
+  }
+
+  Widget _buildContent(
+    BuildContext context,
+    List<Zone> zones,
+    List<PlantIndividualWithZones> individualsWithZones,
+  ) {
     final indoorZones = zones.where((z) => z.setting == 'indoor').toList();
     final outdoorZones = zones.where((z) => z.setting == 'outdoor').toList();
 
@@ -42,116 +99,136 @@ class MyAreaPage extends StatelessWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.add),
-            onPressed: () {
-              // TODO: navigate to create zone page
-            },
+            onPressed: () => _showCreateZoneDialog(context),
           ),
         ],
       ),
-      body: zones.isEmpty && individualsWithoutZone.isEmpty
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Aucune zone renseignée pour vos plantes.',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            )
-          : CustomScrollView(
-              slivers: [
-                // Stats row
-                SliverToBoxAdapter(
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: () async => _refresh(),
+          child: zones.isEmpty && individualsWithoutZone.isEmpty
+              ? const Center(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                    child: Row(
-                      children: [
-                        _StatChip(label: 'zones', value: totalZones),
-                        const SizedBox(width: 8),
-                        _StatChip(label: 'plantes', value: totalIndividuals),
-                      ],
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      'Aucune zone renseignée pour vos plantes.',
+                      textAlign: TextAlign.center,
                     ),
                   ),
+                )
+              : CustomScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: [
+                    // Stats row
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                        child: Row(
+                          children: [
+                            _StatChip(label: 'zones', value: totalZones),
+                            const SizedBox(width: 8),
+                            _StatChip(
+                              label: 'plantes',
+                              value: totalIndividuals,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    // Indoor section
+                    if (indoorZones.isNotEmpty) ...[
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Indoor',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              Text(
+                                '${indoorZones.length} zone(s)',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      ...indoorZones.map(
+                        (zone) => SliverToBoxAdapter(
+                          child: _ZoneCard(
+                            zone: zone,
+                            individualCount:
+                                individualCountByZone[zone.id] ?? 0,
+                            allIndividuals: individualsWithZones,
+                            onChanged: _refresh,
+                          ),
+                        ),
+                      ),
+                    ],
+                    // Outdoor section
+                    if (outdoorZones.isNotEmpty) ...[
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Outdoor',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              Text(
+                                '${outdoorZones.length} zone(s)',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      ...outdoorZones.map(
+                        (zone) => SliverToBoxAdapter(
+                          child: _ZoneCard(
+                            zone: zone,
+                            individualCount:
+                                individualCountByZone[zone.id] ?? 0,
+                            allIndividuals: individualsWithZones,
+                            onChanged: _refresh,
+                          ),
+                        ),
+                      ),
+                    ],
+                    // Sans zone section
+                    if (individualsWithoutZone.isNotEmpty) ...[
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                          child: Text(
+                            'Sans zone',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                      ),
+                      SliverToBoxAdapter(
+                        child: _NoZoneCard(individuals: individualsWithoutZone),
+                      ),
+                    ],
+                    const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                  ],
                 ),
-                // Indoor section
-                if (indoorZones.isNotEmpty) ...[
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Indoor',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          Text(
-                            '${indoorZones.length} zone(s)',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  ...indoorZones.map(
-                    (zone) => SliverToBoxAdapter(
-                      child: _ZoneCard(
-                        zone: zone,
-                        individualCount: individualCountByZone[zone.id] ?? 0,
-                        allIndividuals: individualsWithZones,
-                      ),
-                    ),
-                  ),
-                ],
-                // Outdoor section
-                if (outdoorZones.isNotEmpty) ...[
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Outdoor',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          Text(
-                            '${outdoorZones.length} zone(s)',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  ...outdoorZones.map(
-                    (zone) => SliverToBoxAdapter(
-                      child: _ZoneCard(
-                        zone: zone,
-                        individualCount: individualCountByZone[zone.id] ?? 0,
-                        allIndividuals: individualsWithZones,
-                      ),
-                    ),
-                  ),
-                ],
-                // Sans zone section
-                if (individualsWithoutZone.isNotEmpty) ...[
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                      child: Text(
-                        'Sans zone',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: _NoZoneCard(individuals: individualsWithoutZone),
-                  ),
-                ],
-                const SliverToBoxAdapter(child: SizedBox(height: 24)),
-              ],
-            ),
+        ),
+      ),
     );
+  }
+
+  void _showCreateZoneDialog(BuildContext context) async {
+    final result = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => const ZoneFormPage()));
+    if (result == true) {
+      _refresh();
+    }
   }
 }
 
@@ -197,11 +274,13 @@ class _ZoneCard extends StatelessWidget {
     required this.zone,
     required this.individualCount,
     required this.allIndividuals,
+    required this.onChanged,
   });
 
   final Zone zone;
   final int individualCount;
   final List<PlantIndividualWithZones> allIndividuals;
+  final VoidCallback onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -221,7 +300,11 @@ class _ZoneCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(18),
         ),
         openBuilder: (context, closedContainer) {
-          return ZoneDetailPage(zone: zone, individuals: zoneIndividuals);
+          return ZoneDetailPage(
+            zone: zone,
+            individuals: zoneIndividuals,
+            onChanged: onChanged,
+          );
         },
         closedBuilder: (context, openContainer) {
           return InkWell(

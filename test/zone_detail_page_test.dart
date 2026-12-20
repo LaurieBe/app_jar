@@ -122,5 +122,49 @@ void main() {
 
       expect(find.byIcon(Icons.arrow_back), findsOneWidget);
     });
+
+    testWidgets('has edit button in app bar', (tester) async {
+      const zone = Zone(
+        id: 1,
+        name: 'Test',
+        setting: 'indoor',
+        isDefault: false,
+      );
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: ZoneDetailPage(
+            zone: zone,
+            individuals: [],
+          ),
+        ),
+      );
+
+      expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+    });
+
+    testWidgets('has delete button at the bottom', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(400, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      const zone = Zone(
+        id: 1,
+        name: 'Test',
+        setting: 'indoor',
+        isDefault: false,
+      );
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: ZoneDetailPage(
+            zone: zone,
+            individuals: [],
+          ),
+        ),
+      );
+
+      expect(find.text('Supprimer cette zone'), findsOneWidget);
+      expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+    });
   });
 }

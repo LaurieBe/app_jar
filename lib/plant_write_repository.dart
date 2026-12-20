@@ -1,4 +1,13 @@
+import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
+
+class ZoneNameExistsException implements Exception {
+  final String name;
+  const ZoneNameExistsException(this.name);
+
+  @override
+  String toString() => 'Une zone avec le nom "$name" existe déjà.';
+}
 
 class PlantWriteRepository {
   const PlantWriteRepository(this._db);
@@ -23,6 +32,7 @@ class PlantWriteRepository {
   }
 
   /// Crée une nouvelle zone personnalisée.
+  /// Lève [ZoneNameExistsException] si le nom existe déjà.
   Future<int> createZone({
     required String name,
     String? description,
@@ -33,20 +43,28 @@ class PlantWriteRepository {
     List<String>? soilMoisture,
     int? hasAutomaticWatering,
   }) async {
-    return _db.insert('zones', {
-      'name': name,
-      'description': description,
-      'setting': setting,
-      'exposure': exposure != null ? _encodeList(exposure) : null,
-      'soil_type': soilType != null ? _encodeList(soilType) : null,
-      'soil_ph': soilPh != null ? _encodeList(soilPh) : null,
-      'soil_moisture': soilMoisture != null ? _encodeList(soilMoisture) : null,
-      'has_automatic_watering': hasAutomaticWatering,
-      'is_default': 0,
-    });
+    try {
+      return await _db.insert('zones', {
+        'name': name,
+        'description': description,
+        'setting': setting,
+        'exposure': _encodeList(exposure),
+        'soil_type': _encodeList(soilType),
+        'soil_ph': _encodeList(soilPh),
+        'soil_moisture': _encodeList(soilMoisture),
+        'has_automatic_watering': hasAutomaticWatering,
+        'is_default': 0,
+      });
+    } on DatabaseException catch (e) {
+      if (e.toString().contains('UNIQUE constraint failed: zones.name')) {
+        throw ZoneNameExistsException(name);
+      }
+      rethrow;
+    }
   }
 
   /// Met à jour les conditions d'une zone.
+  /// Lève [ZoneNameExistsException] si le nom existe déjà (autre zone).
   Future<void> updateZone(
     int zoneId, {
     String? name,
@@ -73,7 +91,19 @@ class PlantWriteRepository {
     }
 
     if (updates.isNotEmpty) {
-      await _db.update('zones', updates, where: 'id = ?', whereArgs: [zoneId]);
+      try {
+        await _db.update(
+          'zones',
+          updates,
+          where: 'id = ?',
+          whereArgs: [zoneId],
+        );
+      } on DatabaseException catch (e) {
+        if (e.toString().contains('UNIQUE constraint failed: zones.name')) {
+          throw ZoneNameExistsException(name ?? '');
+        }
+        rethrow;
+      }
     }
   }
 
@@ -121,5 +151,5 @@ class PlantWriteRepository {
 
 String? _encodeList(List<String>? list) {
   if (list == null) return null;
-  return list.isEmpty ? '[]' : '[${list.map((e) => '"$e"').join(',')}]';
+  return jsonEncode(list);
 }
