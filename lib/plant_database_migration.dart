@@ -1,6 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 
-bool isPlantIndividualMigrationNeeded(int oldVersion) => oldVersion < 3;
+bool isPlantIndividualMigrationNeeded(int oldVersion) => oldVersion < 5;
 
 class PlantDatabaseMigration {
   const PlantDatabaseMigration._();

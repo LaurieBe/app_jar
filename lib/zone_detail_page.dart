@@ -2,6 +2,7 @@ import 'package:app_jar/database_helper.dart';
 import 'package:app_jar/individual_picker_page.dart';
 import 'package:app_jar/plant_read_repository.dart';
 import 'package:app_jar/plant_write_repository.dart';
+import 'package:app_jar/widgets/plant_row_thumbnail.dart';
 import 'package:app_jar/zone.dart';
 import 'package:app_jar/zone_form_page.dart';
 import 'package:flutter/material.dart';
@@ -150,18 +151,10 @@ class _ZoneDetailPageState extends State<ZoneDetailPage> {
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Row(
                       children: [
-                        Container(
+                        PlantRowThumbnail(
+                          imageUrl: iwz.individual.variety.imageUrl,
                           width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: colors.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Icon(
-                            Icons.eco_outlined,
-                            size: 20,
-                            color: colors.onSurfaceVariant,
-                          ),
+                          borderRadius: BorderRadius.circular(8),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -362,7 +355,9 @@ class _ZoneDetailPageState extends State<ZoneDetailPage> {
     }
   }
 
-  Future<void> _assignIndividuals(List<PlantIndividualWithZones> individuals) async {
+  Future<void> _assignIndividuals(
+    List<PlantIndividualWithZones> individuals,
+  ) async {
     final db = await DatabaseHelper().database;
     final repo = PlantWriteRepository(db);
     for (final iwz in individuals) {

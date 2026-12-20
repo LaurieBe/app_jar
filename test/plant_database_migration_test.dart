@@ -53,9 +53,11 @@ void main() {
     expect(individual['wish'], isNull);
   });
 
-  test('migration gate rejects an already current database', () {
+  test('migration gate backfills individuals for version 4 databases', () {
     expect(isPlantIndividualMigrationNeeded(2), isTrue);
-    expect(isPlantIndividualMigrationNeeded(3), isFalse);
+    expect(isPlantIndividualMigrationNeeded(3), isTrue);
+    expect(isPlantIndividualMigrationNeeded(4), isTrue);
+    expect(isPlantIndividualMigrationNeeded(5), isFalse);
   });
 
   test('deleting a variety cascades to its individual', () async {

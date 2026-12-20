@@ -1,4 +1,5 @@
 import 'package:app_jar/plant_read_repository.dart';
+import 'package:app_jar/widgets/plant_row_thumbnail.dart';
 import 'package:flutter/material.dart';
 
 class IndividualPickerPage extends StatefulWidget {
@@ -136,18 +137,10 @@ class _IndividualPickerPageState extends State<IndividualPickerPage> {
                         return CheckboxListTile(
                           value: isSelected,
                           onChanged: (_) => _toggleSelection(iwz.individual.id),
-                          secondary: Container(
+                          secondary: PlantRowThumbnail(
+                            imageUrl: iwz.individual.variety.imageUrl,
                             width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: colors.surfaceContainerHighest,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Icon(
-                              Icons.eco_outlined,
-                              size: 20,
-                              color: colors.onSurfaceVariant,
-                            ),
+                            borderRadius: BorderRadius.circular(8),
                           ),
                           title: Text(iwz.individual.variety.name),
                           subtitle: iwz.individual.wish != null

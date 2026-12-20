@@ -13,7 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 class DatabaseHelper {
-  static const _databaseVersion = 4;
+  static const _databaseVersion = 5;
 
   //Crée une instance unique de DatabaseHelper au démarrage, stockée dans _instance
   static final DatabaseHelper _instance = DatabaseHelper._internal();
@@ -231,36 +231,41 @@ class DatabaseHelper {
     }
 
     final db = await database;
-    final id = await db.insert('plantes', {
-      'url': url,
-      'image_url': normalizedPlant.imageUrl,
-      'nom_complet': normalizedPlant.name,
-      'nom_latin': normalizedPlant.scientificName,
-      'hauteur': normalizedPlant.heightDescription,
-      'hauteur_min_m': normalizedPlant.heightMinimumMeters,
-      'hauteur_max_m': normalizedPlant.heightMaximumMeters,
-      'largeur': normalizedPlant.width,
-      'croissance': normalizedPlant.growth,
-      'couleur_fleur': normalizedPlant.color,
-      'parfum': normalizedPlant.flowerScent,
-      'periode_floraison': normalizedPlant.floweringPeriod,
-      'type_inflorescence': normalizedPlant.inflorescenceType,
-      'persistance_feuillage': normalizedPlant.persistence,
-      'couleur_feuillage': normalizedPlant.foliageColor,
-      'periode_plantation': normalizedPlant.plantingPeriod,
-      'rusticite': normalizedPlant.hardiness,
-      'rusticite_label': normalizedPlant.hardinessLabel,
-      'rusticite_celsius': normalizedPlant.hardinessTemperatureCelsius,
-      'exposition': normalizedPlant.exposure,
-      'ph_sol': normalizedPlant.ph,
-      'type_sol': normalizedPlant.soil,
-      'humidite_sol': normalizedPlant.watering,
-      'taille': normalizedPlant.pruning,
-      'desc_taille': normalizedPlant.pruningDescription,
-      'periode_taille': normalizedPlant.pruningPeriod,
-      'description': normalizedPlant.comment,
-    }, conflictAlgorithm: ConflictAlgorithm.ignore);
-    return id > 0;
+    return db.transaction((transaction) async {
+      final id = await transaction.insert('plantes', {
+        'url': url,
+        'image_url': normalizedPlant.imageUrl,
+        'nom_complet': normalizedPlant.name,
+        'nom_latin': normalizedPlant.scientificName,
+        'hauteur': normalizedPlant.heightDescription,
+        'hauteur_min_m': normalizedPlant.heightMinimumMeters,
+        'hauteur_max_m': normalizedPlant.heightMaximumMeters,
+        'largeur': normalizedPlant.width,
+        'croissance': normalizedPlant.growth,
+        'couleur_fleur': normalizedPlant.color,
+        'parfum': normalizedPlant.flowerScent,
+        'periode_floraison': normalizedPlant.floweringPeriod,
+        'type_inflorescence': normalizedPlant.inflorescenceType,
+        'persistance_feuillage': normalizedPlant.persistence,
+        'couleur_feuillage': normalizedPlant.foliageColor,
+        'periode_plantation': normalizedPlant.plantingPeriod,
+        'rusticite': normalizedPlant.hardiness,
+        'rusticite_label': normalizedPlant.hardinessLabel,
+        'rusticite_celsius': normalizedPlant.hardinessTemperatureCelsius,
+        'exposition': normalizedPlant.exposure,
+        'ph_sol': normalizedPlant.ph,
+        'type_sol': normalizedPlant.soil,
+        'humidite_sol': normalizedPlant.watering,
+        'taille': normalizedPlant.pruning,
+        'desc_taille': normalizedPlant.pruningDescription,
+        'periode_taille': normalizedPlant.pruningPeriod,
+        'description': normalizedPlant.comment,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      if (id <= 0) return false;
+
+      await transaction.insert('plant_individuals', {'variety_id': id});
+      return true;
+    });
   }
 
   Future<bool> deletePlantBySourceUrl(String sourceUrl) async {
