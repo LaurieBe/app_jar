@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:app_jar/database_helper.dart';
 import 'package:app_jar/individual_picker_page.dart';
 import 'package:app_jar/plant_read_repository.dart';
@@ -6,6 +8,9 @@ import 'package:app_jar/widgets/plant_row_thumbnail.dart';
 import 'package:app_jar/zone.dart';
 import 'package:app_jar/zone_form_page.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class ZoneDetailPage extends StatefulWidget {
   const ZoneDetailPage({
@@ -26,12 +31,22 @@ class ZoneDetailPage extends StatefulWidget {
 class _ZoneDetailPageState extends State<ZoneDetailPage> {
   late Zone _zone;
   late List<PlantIndividualWithZones> _individuals;
+  String? _zoneImagePath;
 
   @override
   void initState() {
     super.initState();
     _zone = widget.zone;
     _individuals = List.of(widget.individuals);
+    _loadZoneImage();
+  }
+
+  Future<void> _loadZoneImage() async {
+    final prefs = await SharedPreferences.getInstance();
+    final path = prefs.getString('zone_image_${_zone.id}');
+    if (mounted && path != null && File(path).existsSync()) {
+      setState(() => _zoneImagePath = path);
+    }
   }
 
   @override
@@ -58,19 +73,53 @@ class _ZoneDetailPageState extends State<ZoneDetailPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
           children: [
-            // Hero placeholder
-            Container(
-              height: 200,
-              decoration: BoxDecoration(
-                color: colors.primaryContainer,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Icon(
-                _zone.setting == 'indoor'
-                    ? Icons.home_outlined
-                    : Icons.park_outlined,
-                size: 64,
-                color: colors.onPrimaryContainer,
+            // Hero image
+            GestureDetector(
+              onTap: _pickImage,
+              child: Container(
+                height: 200,
+                decoration: BoxDecoration(
+                  color: colors.primaryContainer,
+                  borderRadius: BorderRadius.circular(18),
+                  image: _zoneImagePath != null
+                      ? DecorationImage(
+                          image: FileImage(File(_zoneImagePath!)),
+                          fit: BoxFit.cover,
+                        )
+                      : null,
+                ),
+                child: _zoneImagePath == null
+                    ? Icon(
+                        _zone.setting == 'indoor'
+                            ? Icons.home_outlined
+                            : Icons.park_outlined,
+                        size: 64,
+                        color: colors.onPrimaryContainer,
+                      )
+                    : Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.black.withOpacity(0.3),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                        child: Align(
+                          alignment: Alignment.bottomRight,
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Icon(
+                              Icons.edit_outlined,
+                              color: Colors.white,
+                              size: 28,
+                            ),
+                          ),
+                        ),
+                      ),
               ),
             ),
             const SizedBox(height: 16),
@@ -199,6 +248,40 @@ class _ZoneDetailPageState extends State<ZoneDetailPage> {
         ),
       ),
     );
+  }
+
+  Future<void> _pickImage() async {
+    final picker = ImagePicker();
+    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
+    if (pickedFile == null || !mounted) return;
+
+    try {
+      // Copy image to app's local storage
+      final appDir = await getApplicationDocumentsDirectory();
+      final extension = pickedFile.path.split('.').last;
+      final fileName = 'zone_${_zone.id}_${DateTime.now().millisecondsSinceEpoch}.$extension';
+      final localPath = '${appDir.path}/$fileName';
+      await File(pickedFile.path).copy(localPath);
+
+      // Save path to shared preferences
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('zone_image_${_zone.id}', localPath);
+
+      setState(() => _zoneImagePath = localPath);
+      widget.onChanged?.call();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Image mise à jour.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Impossible de charger l\'image.')),
+        );
+      }
+    }
   }
 
   Widget _buildDeleteButton() {

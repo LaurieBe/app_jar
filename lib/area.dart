@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:animations/animations.dart';
 import 'package:app_jar/database_helper.dart';
 import 'package:app_jar/plant_read_repository.dart';
@@ -6,6 +8,7 @@ import 'package:app_jar/zone.dart';
 import 'package:app_jar/zone_detail_page.dart';
 import 'package:app_jar/zone_form_page.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class MyAreaPage extends StatefulWidget {
   const MyAreaPage({this.zones, this.individualsWithZones, super.key});
@@ -20,6 +23,7 @@ class MyAreaPage extends StatefulWidget {
 class _MyAreaPageState extends State<MyAreaPage> {
   late Future<({List<Zone> zones, List<PlantIndividualWithZones> individuals})>
   _dataFuture;
+  int _refreshCount = 0;
 
   @override
   void initState() {
@@ -43,6 +47,7 @@ class _MyAreaPageState extends State<MyAreaPage> {
 
   void _refresh() {
     setState(() {
+      _refreshCount++;
       _dataFuture = _loadData();
     });
   }
@@ -159,6 +164,7 @@ class _MyAreaPageState extends State<MyAreaPage> {
                         (zone) => SliverToBoxAdapter(
                           child: _ZoneCard(
                             zone: zone,
+                            refreshKey: _refreshCount,
                             individualCount:
                                 individualCountByZone[zone.id] ?? 0,
                             allIndividuals: individualsWithZones,
@@ -191,6 +197,7 @@ class _MyAreaPageState extends State<MyAreaPage> {
                         (zone) => SliverToBoxAdapter(
                           child: _ZoneCard(
                             zone: zone,
+                            refreshKey: _refreshCount,
                             individualCount:
                                 individualCountByZone[zone.id] ?? 0,
                             allIndividuals: individualsWithZones,
@@ -272,12 +279,14 @@ class _StatChip extends StatelessWidget {
 class _ZoneCard extends StatelessWidget {
   const _ZoneCard({
     required this.zone,
+    required this.refreshKey,
     required this.individualCount,
     required this.allIndividuals,
     required this.onChanged,
   });
 
   final Zone zone;
+  final int refreshKey;
   final int individualCount;
   final List<PlantIndividualWithZones> allIndividuals;
   final VoidCallback onChanged;
@@ -314,20 +323,10 @@ class _ZoneCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               child: Row(
                 children: [
-                  // Thumbnail placeholder
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      color: colors.primaryContainer,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      zone.setting == 'indoor'
-                          ? Icons.home_outlined
-                          : Icons.park_outlined,
-                      color: colors.onPrimaryContainer,
-                    ),
+                  _ZoneThumbnail(
+                    key: ValueKey('zone-image-${zone.id}-$refreshKey'),
+                    zoneId: zone.id,
+                    setting: zone.setting,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -367,6 +366,76 @@ class _ZoneCard extends StatelessWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _ZoneThumbnail extends StatefulWidget {
+  const _ZoneThumbnail({super.key, required this.zoneId, required this.setting});
+
+  final int zoneId;
+  final String setting;
+
+  @override
+  State<_ZoneThumbnail> createState() => _ZoneThumbnailState();
+}
+
+class _ZoneThumbnailState extends State<_ZoneThumbnail> {
+  late Future<String?> _imagePathFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _imagePathFuture = _loadImagePath();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ZoneThumbnail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.zoneId != widget.zoneId) {
+      _imagePathFuture = _loadImagePath();
+    }
+  }
+
+  Future<String?> _loadImagePath() async {
+    final prefs = await SharedPreferences.getInstance();
+    final path = prefs.getString('zone_image_${widget.zoneId}');
+    if (path == null || path.isEmpty) return null;
+    return File(path).existsSync() ? path : null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final placeholder = Icon(
+      widget.setting == 'indoor' ? Icons.home_outlined : Icons.park_outlined,
+      color: colors.onPrimaryContainer,
+    );
+
+    return Container(
+      width: 56,
+      height: 56,
+      decoration: BoxDecoration(
+        color: colors.primaryContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: FutureBuilder<String?>(
+          future: _imagePathFuture,
+          builder: (context, snapshot) {
+            final path = snapshot.data;
+            if (path == null) return placeholder;
+            return Image.file(
+              File(path),
+              width: 56,
+              height: 56,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => placeholder,
+            );
+          },
+        ),
       ),
     );
   }
