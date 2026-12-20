@@ -7,8 +7,8 @@ import 'package:app_jar/plant_write_repository.dart';
 import 'package:app_jar/zone.dart';
 import 'package:app_jar/zone_detail_page.dart';
 import 'package:app_jar/zone_form_page.dart';
+import 'package:app_jar/zone_image_cache.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class MyAreaPage extends StatefulWidget {
   const MyAreaPage({
@@ -401,26 +401,22 @@ class _ZoneThumbnail extends StatefulWidget {
 
 class _ZoneThumbnailState extends State<_ZoneThumbnail> {
   late Future<String?> _imagePathFuture;
+  String? _cachedImagePath;
 
   @override
   void initState() {
     super.initState();
-    _imagePathFuture = _loadImagePath();
+    _cachedImagePath = ZoneImageCache.cachedPath(widget.zoneId);
+    _imagePathFuture = ZoneImageCache.load(widget.zoneId);
   }
 
   @override
   void didUpdateWidget(covariant _ZoneThumbnail oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.zoneId != widget.zoneId) {
-      _imagePathFuture = _loadImagePath();
+      _cachedImagePath = ZoneImageCache.cachedPath(widget.zoneId);
+      _imagePathFuture = ZoneImageCache.load(widget.zoneId);
     }
-  }
-
-  Future<String?> _loadImagePath() async {
-    final prefs = await SharedPreferences.getInstance();
-    final path = prefs.getString('zone_image_${widget.zoneId}');
-    if (path == null || path.isEmpty) return null;
-    return File(path).existsSync() ? path : null;
   }
 
   @override
@@ -443,13 +439,14 @@ class _ZoneThumbnailState extends State<_ZoneThumbnail> {
         child: FutureBuilder<String?>(
           future: _imagePathFuture,
           builder: (context, snapshot) {
-            final path = snapshot.data;
+            final path = snapshot.data ?? _cachedImagePath;
             if (path == null) return placeholder;
             return Image.file(
               File(path),
               width: 56,
               height: 56,
               fit: BoxFit.cover,
+              gaplessPlayback: true,
               errorBuilder: (context, error, stackTrace) => placeholder,
             );
           },

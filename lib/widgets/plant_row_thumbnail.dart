@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 /// Vignette carrée de plante, format unique utilisé dans toute l'app
@@ -39,10 +40,13 @@ class PlantRowThumbnail extends StatelessWidget {
         return placeholder();
       }
 
-      return Image.network(
-        url,
+      return Image(
+        image: ResizeImage(
+          CachedNetworkImageProvider(url),
+          width: (width * 3).round(),
+        ),
         fit: BoxFit.cover,
-        cacheWidth: (width * 3).round(),
+        gaplessPlayback: true,
         filterQuality: FilterQuality.low,
         loadingBuilder: (context, child, loadingProgress) =>
             loadingProgress == null ? child : placeholder(),

@@ -1,6 +1,7 @@
 import 'package:app_jar/database_helper.dart';
 import 'package:app_jar/plant_write_repository.dart';
 import 'package:app_jar/zone.dart';
+import 'package:app_jar/zone_image_cache.dart';
 import 'package:flutter/material.dart';
 
 class ZoneFormPage extends StatefulWidget {
@@ -205,6 +206,7 @@ class _ZoneFormPageState extends State<ZoneFormPage> {
     try {
       final db = await DatabaseHelper().database;
       await PlantWriteRepository(db).deleteZone(zone.id);
+      ZoneImageCache.remove(zone.id);
 
       if (mounted) {
         Navigator.of(context).pop(true);

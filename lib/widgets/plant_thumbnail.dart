@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 class PlantThumbnail extends StatelessWidget {
@@ -14,11 +15,14 @@ class PlantThumbnail extends StatelessWidget {
         child: SizedBox(
           width: double.infinity,
           height: 220,
-          child: Image.network(
-            imageUrl,
+          child: Image(
+            image: ResizeImage(
+              CachedNetworkImageProvider(imageUrl),
+              width: 720,
+            ),
             key: const ValueKey('plant-thumbnail'),
             fit: BoxFit.cover,
-            cacheWidth: 720,
+            gaplessPlayback: true,
             filterQuality: FilterQuality.low,
             loadingBuilder: (context, child, loadingProgress) {
               if (loadingProgress == null) return child;

@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:app_jar/plant_individual.dart';
 import 'package:app_jar/plant_read_repository.dart';
 import 'package:app_jar/plant_variety.dart';
@@ -7,6 +10,7 @@ import 'package:app_jar/zone_detail_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('ZoneDetailPage', () {
@@ -392,6 +396,59 @@ void main() {
         tester.widget<Text>(find.text('soleil, mi-ombre')).style?.color,
         colors.onSurface,
       );
+    });
+
+    testWidgets('reuses a saved image immediately when reopening the page', (
+      tester,
+    ) async {
+      final tempDir = Directory.systemTemp.createTempSync();
+      addTearDown(() => tempDir.deleteSync(recursive: true));
+      final imageFile = File('${tempDir.path}/zone.png');
+      imageFile.writeAsBytesSync(
+        base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        ),
+      );
+      SharedPreferences.setMockInitialValues({
+        'zone_image_991': imageFile.path,
+      });
+      addTearDown(() => SharedPreferences.setMockInitialValues({}));
+
+      const zone = Zone(
+        id: 991,
+        name: 'Zone image',
+        setting: 'outdoor',
+        isDefault: false,
+      );
+
+      FileImage? heroImage() {
+        final container = tester.widget<Container>(
+          find.byKey(const ValueKey('zone-hero-image')),
+        );
+        final decoration = container.decoration! as BoxDecoration;
+        final image = decoration.image?.image;
+        return image is FileImage ? image : null;
+      }
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: ZoneDetailPage(zone: zone, individuals: []),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(heroImage(), isNotNull);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: ZoneDetailPage(
+            key: ValueKey('reopened-zone'),
+            zone: zone,
+            individuals: [],
+          ),
+        ),
+      );
+
+      expect(heroImage(), isNotNull);
     });
   });
 }

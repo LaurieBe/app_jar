@@ -10,6 +10,7 @@ import 'package:app_jar/plantpage.dart';
 import 'package:app_jar/widgets/plant_row_thumbnail.dart';
 import 'package:app_jar/zone.dart';
 import 'package:app_jar/zone_form_page.dart';
+import 'package:app_jar/zone_image_cache.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
@@ -41,15 +42,14 @@ class _ZoneDetailPageState extends State<ZoneDetailPage> {
     super.initState();
     _zone = widget.zone;
     _individuals = List.of(widget.individuals);
+    _zoneImagePath = ZoneImageCache.cachedPath(_zone.id);
     _loadZoneImage();
   }
 
   Future<void> _loadZoneImage() async {
-    final prefs = await SharedPreferences.getInstance();
-    final path = prefs.getString('zone_image_${_zone.id}');
-    if (mounted && path != null && File(path).existsSync()) {
-      setState(() => _zoneImagePath = path);
-    }
+    final path = await ZoneImageCache.load(_zone.id);
+    if (!mounted || path == _zoneImagePath) return;
+    setState(() => _zoneImagePath = path);
   }
 
   @override
@@ -254,6 +254,7 @@ class _ZoneDetailPageState extends State<ZoneDetailPage> {
       // Save path to shared preferences
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('zone_image_${_zone.id}', localPath);
+      ZoneImageCache.setPath(_zone.id, localPath);
 
       setState(() => _zoneImagePath = localPath);
       widget.onChanged?.call();
