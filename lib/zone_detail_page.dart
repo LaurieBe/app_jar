@@ -1,9 +1,12 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:app_jar/database_helper.dart';
 import 'package:app_jar/individual_picker_page.dart';
+import 'package:app_jar/plant.dart';
 import 'package:app_jar/plant_read_repository.dart';
 import 'package:app_jar/plant_write_repository.dart';
+import 'package:app_jar/plantpage.dart';
 import 'package:app_jar/widgets/plant_row_thumbnail.dart';
 import 'package:app_jar/zone.dart';
 import 'package:app_jar/zone_form_page.dart';
@@ -55,63 +58,44 @@ class _ZoneDetailPageState extends State<ZoneDetailPage> {
     final colors = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: const Text('Zones'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.edit_outlined),
-            onPressed: _editZone,
-            tooltip: 'Modifier la zone',
-          ),
-        ],
-      ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-          children: [
-            // Hero image
-            GestureDetector(
-              onTap: _pickImage,
-              child: Container(
-                height: 200,
-                decoration: BoxDecoration(
-                  color: colors.primaryContainer,
-                  borderRadius: BorderRadius.circular(18),
-                  image: _zoneImagePath != null
-                      ? DecorationImage(
-                          image: FileImage(File(_zoneImagePath!)),
-                          fit: BoxFit.cover,
+        top: true,
+        bottom: true,
+        child: NestedScrollView(
+          headerSliverBuilder: (context, innerBoxIsScrolled) => [
+            _buildTitleHeader(context, _zone.name),
+          ],
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+            children: [
+              // Hero image
+              GestureDetector(
+                onTap: _pickImage,
+                child: Container(
+                  key: const ValueKey('zone-hero-image'),
+                  height: 200,
+                  decoration: BoxDecoration(
+                    color: colors.primaryContainer,
+                    borderRadius: BorderRadius.circular(18),
+                    image: _zoneImagePath != null
+                        ? DecorationImage(
+                            image: FileImage(File(_zoneImagePath!)),
+                            fit: BoxFit.cover,
+                          )
+                        : null,
+                  ),
+                  child: _zoneImagePath == null
+                      ? Icon(
+                          _zone.setting == 'indoor'
+                              ? Icons.home_outlined
+                              : Icons.park_outlined,
+                          size: 64,
+                          color: colors.onPrimaryContainer,
                         )
-                      : null,
-                ),
-                child: _zoneImagePath == null
-                    ? Icon(
-                        _zone.setting == 'indoor'
-                            ? Icons.home_outlined
-                            : Icons.park_outlined,
-                        size: 64,
-                        color: colors.onPrimaryContainer,
-                      )
-                    : Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(18),
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Colors.black.withOpacity(0.3),
-                              Colors.transparent,
-                            ],
-                          ),
-                        ),
-                        child: Align(
+                      : const Align(
                           alignment: Alignment.bottomRight,
                           child: Padding(
-                            padding: const EdgeInsets.all(8),
+                            padding: EdgeInsets.all(8),
                             child: Icon(
                               Icons.edit_outlined,
                               color: Colors.white,
@@ -119,132 +103,135 @@ class _ZoneDetailPageState extends State<ZoneDetailPage> {
                             ),
                           ),
                         ),
-                      ),
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            // Name + badge
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _zone.name,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      color: colors.primary,
-                      fontWeight: FontWeight.w600,
+              Padding(
+                padding: const EdgeInsets.only(top: 12, bottom: 16),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    key: const ValueKey('zone-setting-badge'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.secondaryContainer,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      _zone.setting,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: colors.onSecondaryContainer,
+                      ),
                     ),
                   ),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.secondaryContainer,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    _zone.setting,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: colors.onSecondaryContainer,
-                    ),
+              ),
+              if (_zone.description != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _zone.description!,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
                   ),
                 ),
               ],
-            ),
-            if (_zone.description != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                _zone.description!,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colors.onSurfaceVariant,
+              const SizedBox(height: 24),
+              // Growing conditions section
+              _buildSection(context, 'Conditions de culture', [
+                _InfoRow(
+                  label: 'Exposition',
+                  value: _zone.exposure?.join(', '),
                 ),
-              ),
-            ],
-            const SizedBox(height: 24),
-            // Growing conditions section
-            _buildSection(context, 'Conditions de culture', [
-              _InfoRow(label: 'Exposition', value: _zone.exposure?.join(', ')),
-              _InfoRow(label: 'Type de sol', value: _zone.soilType?.join(', ')),
-              _InfoRow(label: 'pH du sol', value: _zone.soilPh?.join(', ')),
-              _InfoRow(
-                label: 'Humidité',
-                value: _zone.soilMoisture?.join(', '),
-              ),
-              _InfoRow(
-                label: 'Arrosage auto',
-                value: _zone.hasAutomaticWatering == null
-                    ? null
-                    : (_zone.hasAutomaticWatering == 1 ? 'Oui' : 'Non'),
-                isBadge: true,
-              ),
-            ]),
-            const SizedBox(height: 24),
-            // Individuals section
-            _buildSection(context, 'Individus (${_individuals.length})', [
-              if (_individuals.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    'Aucun individu dans cette zone.',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                      fontStyle: FontStyle.italic,
+                _InfoRow(
+                  label: 'Type de sol',
+                  value: _zone.soilType?.join(', '),
+                ),
+                _InfoRow(label: 'pH du sol', value: _zone.soilPh?.join(', ')),
+                _InfoRow(
+                  label: 'Humidité',
+                  value: _zone.soilMoisture?.join(', '),
+                ),
+                _InfoRow(
+                  label: 'Arrosage auto',
+                  value: _zone.hasAutomaticWatering == null
+                      ? null
+                      : (_zone.hasAutomaticWatering == 1 ? 'Oui' : 'Non'),
+                ),
+              ]),
+              const SizedBox(height: 24),
+              // Individuals section
+              _buildSection(context, 'Individus (${_individuals.length})', [
+                if (_individuals.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(
+                      'Aucun individu dans cette zone.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                        fontStyle: FontStyle.italic,
+                      ),
                     ),
-                  ),
-                )
-              else
-                ..._individuals.map(
-                  (iwz) => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Row(
-                      children: [
-                        PlantRowThumbnail(
-                          imageUrl: iwz.individual.variety.imageUrl,
-                          width: 40,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                iwz.individual.variety.name,
-                                style: theme.textTheme.bodyMedium,
-                              ),
-                              if (iwz.individual.wish != null) ...[
-                                const SizedBox(height: 2),
-                                Text(
-                                  iwz.individual.wish!,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: colors.onSurfaceVariant,
+                  )
+                else
+                  ..._individuals.map(
+                    (iwz) => Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: InkWell(
+                        key: ValueKey('zone-individual-${iwz.individual.id}'),
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => _openPlant(iwz),
+                        child: Row(
+                          children: [
+                            PlantRowThumbnail(
+                              imageUrl: iwz.individual.variety.imageUrl,
+                              width: 40,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    iwz.individual.variety.name,
+                                    style: theme.textTheme.bodyMedium,
                                   ),
-                                ),
-                              ],
-                            ],
-                          ),
+                                  if (iwz.individual.wish != null) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      iwz.individual.wish!,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: colors.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.remove_circle_outline),
+                              onPressed: () => _unassignIndividual(iwz),
+                              tooltip: 'Retirer de la zone',
+                            ),
+                          ],
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.remove_circle_outline),
-                          onPressed: () => _unassignIndividual(iwz),
-                          tooltip: 'Retirer de la zone',
-                        ),
-                      ],
+                      ),
                     ),
                   ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: FilledButton.tonalIcon(
+                    onPressed: _showAssignDialog,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Ajouter un individu'),
+                  ),
                 ),
-              const SizedBox(height: 8),
-              FilledButton.tonalIcon(
-                onPressed: _showAssignDialog,
-                icon: const Icon(Icons.add),
-                label: const Text('Ajouter un individu'),
-              ),
-            ]),
-            const SizedBox(height: 24),
-            _buildDeleteButton(),
-          ],
+              ]),
+            ],
+          ),
         ),
       ),
     );
@@ -259,7 +246,8 @@ class _ZoneDetailPageState extends State<ZoneDetailPage> {
       // Copy image to app's local storage
       final appDir = await getApplicationDocumentsDirectory();
       final extension = pickedFile.path.split('.').last;
-      final fileName = 'zone_${_zone.id}_${DateTime.now().millisecondsSinceEpoch}.$extension';
+      final fileName =
+          'zone_${_zone.id}_${DateTime.now().millisecondsSinceEpoch}.$extension';
       final localPath = '${appDir.path}/$fileName';
       await File(pickedFile.path).copy(localPath);
 
@@ -271,9 +259,9 @@ class _ZoneDetailPageState extends State<ZoneDetailPage> {
       widget.onChanged?.call();
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Image mise à jour.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Image mise à jour.')));
       }
     } catch (e) {
       if (mounted) {
@@ -284,68 +272,72 @@ class _ZoneDetailPageState extends State<ZoneDetailPage> {
     }
   }
 
-  Widget _buildDeleteButton() {
-    final colors = Theme.of(context).colorScheme;
-    return SizedBox(
-      width: double.infinity,
-      child: OutlinedButton.icon(
-        onPressed: _confirmAndDeleteZone,
-        icon: const Icon(Icons.delete_outline),
-        label: const Text('Supprimer cette zone'),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: colors.error,
-          side: BorderSide(color: colors.error),
-        ),
+  SliverPersistentHeader _buildTitleHeader(BuildContext context, String title) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final mediaQuery = MediaQuery.of(context);
+    final expandedStyle = theme.textTheme.headlineSmall?.copyWith(
+      color: colors.primary,
+      fontWeight: FontWeight.w600,
+    );
+    final collapsedStyle = theme.textTheme.titleLarge?.copyWith(
+      color: colors.primary,
+      fontWeight: FontWeight.w600,
+    );
+    final effectiveExpandedStyle =
+        expandedStyle ?? const TextStyle(fontSize: 24);
+    final effectiveCollapsedStyle = collapsedStyle ?? effectiveExpandedStyle;
+    final titleWidth = math
+        .max(
+          1.0,
+          mediaQuery.size.width -
+              mediaQuery.padding.horizontal -
+              (2 * kToolbarHeight) -
+              16,
+        )
+        .toDouble();
+    final textPainter = TextPainter(
+      text: TextSpan(text: title, style: effectiveExpandedStyle),
+      textDirection: Directionality.of(context),
+      textScaler: mediaQuery.textScaler,
+    )..layout(maxWidth: titleWidth);
+    final linePainter = TextPainter(
+      text: TextSpan(text: 'Ag', style: effectiveExpandedStyle),
+      textDirection: Directionality.of(context),
+      textScaler: mediaQuery.textScaler,
+    )..layout();
+    final lineHeight = linePainter.height;
+    final lineCount = math
+        .max(1, textPainter.computeLineMetrics().length)
+        .toInt();
+    final expandedHeight = math
+        .max(kToolbarHeight, textPainter.height + 16)
+        .toDouble();
+
+    return SliverPersistentHeader(
+      pinned: true,
+      delegate: _ZoneTitleHeaderDelegate(
+        title: title,
+        onBack: () => Navigator.of(context).pop(),
+        onEdit: _editZone,
+        backgroundColor: colors.surface,
+        expandedStyle: effectiveExpandedStyle,
+        collapsedStyle: effectiveCollapsedStyle,
+        expandedHeight: expandedHeight,
+        titleLineHeight: lineHeight,
+        titleLineCount: lineCount,
       ),
     );
-  }
-
-  void _confirmAndDeleteZone() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Supprimer cette zone ?'),
-        content: Text(
-          '« ${_zone.name} » sera supprimée. Les individus associés seront dissociés.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-            child: const Text('Supprimer'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
-    try {
-      final db = await DatabaseHelper().database;
-      final repo = PlantWriteRepository(db);
-      await repo.deleteZone(_zone.id);
-
-      if (!mounted) return;
-      widget.onChanged?.call();
-      Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('« ${_zone.name} » a été supprimée.')),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Impossible de supprimer cette zone.')),
-      );
-    }
   }
 
   Widget _buildSection(BuildContext context, String title, List<Widget> rows) {
-    if (rows.isEmpty) return const SizedBox.shrink();
+    final visibleRows = rows.where((row) {
+      if (row is _InfoRow) {
+        return row.value != null && row.value!.isNotEmpty;
+      }
+      return true;
+    }).toList();
+    if (visibleRows.isEmpty) return const SizedBox.shrink();
 
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -353,18 +345,36 @@ class _ZoneDetailPageState extends State<ZoneDetailPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: theme.textTheme.titleMedium?.copyWith(
-            color: colors.primary,
-            fontWeight: FontWeight.w600,
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          child: Text(
+            title,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: colors.onSurface,
+            ),
           ),
         ),
-        const SizedBox(height: 8),
         Card(
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Column(children: rows),
+          margin: EdgeInsets.zero,
+          elevation: 0,
+          color: colors.surfaceContainerLowest,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            children: [
+              for (var i = 0; i < visibleRows.length; i++) ...[
+                if (i > 0)
+                  Divider(
+                    height: 1,
+                    indent: 16,
+                    endIndent: 16,
+                    color: colors.outlineVariant,
+                  ),
+                visibleRows[i],
+              ],
+            ],
           ),
         ),
       ],
@@ -375,15 +385,35 @@ class _ZoneDetailPageState extends State<ZoneDetailPage> {
     final result = await Navigator.of(
       context,
     ).push<bool>(MaterialPageRoute(builder: (_) => ZoneFormPage(zone: _zone)));
-    if (result == true && mounted) {
-      // Reload the zone from DB
-      final db = await DatabaseHelper().database;
-      final readRepo = PlantReadRepository(db);
-      final zones = await readRepo.loadZones();
-      final updatedZone = zones.firstWhere((z) => z.id == _zone.id);
-      setState(() => _zone = updatedZone);
+    if (result != true || !mounted) return;
+
+    // Reload the zone from DB
+    final db = await DatabaseHelper().database;
+    final readRepo = PlantReadRepository(db);
+    final zones = await readRepo.loadZones();
+    if (!mounted) return;
+
+    final matchingZones = zones.where((z) => z.id == _zone.id).toList();
+    if (matchingZones.isEmpty) {
       widget.onChanged?.call();
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('« ${_zone.name} » a été supprimée.')),
+      );
+      return;
     }
+
+    setState(() => _zone = matchingZones.first);
+    widget.onChanged?.call();
+  }
+
+  void _openPlant(PlantIndividualWithZones iwz) {
+    final plant = _plantFromIndividual(iwz);
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => MyPlantPage(plantList: [plant], index: 0),
+      ),
+    );
   }
 
   void _unassignIndividual(PlantIndividualWithZones iwz) async {
@@ -463,12 +493,165 @@ class _ZoneDetailPageState extends State<ZoneDetailPage> {
   }
 }
 
+Plant _plantFromIndividual(PlantIndividualWithZones iwz) {
+  final individual = iwz.individual;
+  final variety = individual.variety;
+  return Plant(
+    name: variety.name,
+    scientificName: variety.scientificName,
+    sourceUrl: variety.sourceUrl,
+    imageUrl: variety.imageUrl,
+    type: variety.type,
+    heightDescription: variety.heightDescription,
+    heightMinimumMeters: variety.heightMinimumMeters,
+    heightMaximumMeters: variety.heightMaximumMeters,
+    width: variety.width,
+    growth: variety.growth,
+    exposure: variety.exposure,
+    soil: variety.soil,
+    ph: variety.ph,
+    watering: variety.watering,
+    hardinessLabel: variety.hardinessLabel,
+    hardinessTemperatureCelsius: variety.hardinessTemperatureCelsius,
+    floweringPeriod: variety.floweringPeriod,
+    inflorescenceType: variety.inflorescenceType,
+    plantingPeriod: variety.plantingPeriod,
+    pruning: variety.pruning,
+    pruningDescription: variety.pruningDescription,
+    pruningPeriod: variety.pruningPeriod,
+    flowerScent: variety.flowerScent,
+    hardiness: variety.hardiness,
+    area: individual.area,
+    color: variety.color,
+    flowerBegin: variety.flowerBegin,
+    flowerEnd: variety.flowerEnd,
+    fruitEnd: variety.fruitEnd,
+    fruitBegin: variety.fruitBegin,
+    leavesEnd: variety.leavesEnd,
+    leavesBegin: variety.leavesBegin,
+    wish: individual.wish,
+    comment: variety.comment,
+    persistence: variety.persistence,
+    foliageColor: variety.foliageColor,
+    leavesDescription: variety.leavesDescription,
+  );
+}
+
+class _ZoneTitleHeaderDelegate extends SliverPersistentHeaderDelegate {
+  const _ZoneTitleHeaderDelegate({
+    required this.title,
+    required this.onBack,
+    required this.onEdit,
+    required this.backgroundColor,
+    required this.expandedStyle,
+    required this.collapsedStyle,
+    required this.expandedHeight,
+    required this.titleLineHeight,
+    required this.titleLineCount,
+  });
+
+  final String title;
+  final VoidCallback onBack;
+  final VoidCallback onEdit;
+  final Color backgroundColor;
+  final TextStyle expandedStyle;
+  final TextStyle collapsedStyle;
+  final double expandedHeight;
+  final double titleLineHeight;
+  final int titleLineCount;
+
+  @override
+  double get minExtent => kToolbarHeight;
+
+  @override
+  double get maxExtent => expandedHeight;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    final collapseRange = maxExtent - minExtent;
+    final collapseProgress = collapseRange == 0
+        ? 1.0
+        : (shrinkOffset / collapseRange).clamp(0.0, 1.0).toDouble();
+    final currentExtent = (maxExtent - shrinkOffset)
+        .clamp(minExtent, maxExtent)
+        .toDouble();
+    final visibleLineCount = shrinkOffset == 0
+        ? titleLineCount
+        : ((currentExtent - 16) / titleLineHeight)
+              .floor()
+              .clamp(1, titleLineCount)
+              .toInt();
+    final titleStyle =
+        TextStyle.lerp(expandedStyle, collapsedStyle, collapseProgress) ??
+        collapsedStyle;
+
+    return Material(
+      key: const ValueKey('zone-title-header'),
+      color: backgroundColor,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: kToolbarHeight,
+            height: kToolbarHeight,
+            child: IconButton(
+              tooltip: 'Retour',
+              onPressed: onBack,
+              icon: const Icon(Icons.arrow_back),
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(0, 8, 16, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  title,
+                  key: const ValueKey('zone-page-title'),
+                  maxLines: visibleLineCount,
+                  overflow: TextOverflow.ellipsis,
+                  style: titleStyle,
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: kToolbarHeight,
+            height: kToolbarHeight,
+            child: IconButton(
+              tooltip: 'Modifier la zone',
+              onPressed: onEdit,
+              icon: const Icon(Icons.edit_outlined),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _ZoneTitleHeaderDelegate oldDelegate) {
+    return oldDelegate.title != title ||
+        oldDelegate.onBack != onBack ||
+        oldDelegate.onEdit != onEdit ||
+        oldDelegate.backgroundColor != backgroundColor ||
+        oldDelegate.expandedStyle != expandedStyle ||
+        oldDelegate.collapsedStyle != collapsedStyle ||
+        oldDelegate.expandedHeight != expandedHeight ||
+        oldDelegate.titleLineHeight != titleLineHeight ||
+        oldDelegate.titleLineCount != titleLineCount;
+  }
+}
+
 class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.label, this.value, this.isBadge = false});
+  const _InfoRow({required this.label, this.value});
 
   final String label;
   final String? value;
-  final bool isBadge;
 
   @override
   Widget build(BuildContext context) {
@@ -478,45 +661,27 @@ class _InfoRow extends StatelessWidget {
     if (value == null || value!.isEmpty) return const SizedBox.shrink();
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 120,
+          Expanded(
+            flex: 2,
             child: Text(
               label,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
+              style: theme.textTheme.bodySmall?.copyWith(color: colors.primary),
             ),
           ),
+          const SizedBox(width: 12),
           Expanded(
-            child: isBadge
-                ? Align(
-                    alignment: Alignment.centerLeft,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: value == 'Oui'
-                            ? colors.primaryContainer
-                            : colors.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        value!,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: value == 'Oui'
-                              ? colors.onPrimaryContainer
-                              : colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  )
-                : Text(value!, style: theme.textTheme.bodyMedium),
+            flex: 3,
+            child: Text(
+              value!,
+              textAlign: TextAlign.end,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onSurface,
+              ),
+            ),
           ),
         ],
       ),

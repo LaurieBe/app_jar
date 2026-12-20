@@ -147,11 +147,75 @@ class _ZoneFormPageState extends State<ZoneFormPage> {
                       )
                     : Text(widget.isEditing ? 'Enregistrer' : 'Créer la zone'),
               ),
+              if (widget.isEditing) ...[
+                const SizedBox(height: 16),
+                _buildDeleteButton(),
+              ],
             ],
           ),
         ),
       ),
     );
+  }
+
+  Widget _buildDeleteButton() {
+    final colors = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: _confirmAndDeleteZone,
+        icon: const Icon(Icons.delete_outline),
+        label: const Text('Supprimer cette zone'),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: colors.error,
+          side: BorderSide(color: colors.error),
+        ),
+      ),
+    );
+  }
+
+  void _confirmAndDeleteZone() async {
+    final zone = widget.zone;
+    if (zone == null) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Supprimer cette zone ?'),
+        content: Text(
+          '« ${zone.name} » sera supprimée. Les individus associés seront dissociés.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      final db = await DatabaseHelper().database;
+      await PlantWriteRepository(db).deleteZone(zone.id);
+
+      if (mounted) {
+        Navigator.of(context).pop(true);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Impossible de supprimer cette zone.')),
+        );
+      }
+    }
   }
 
   Widget _buildMultiSelect({
