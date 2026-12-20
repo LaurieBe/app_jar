@@ -69,7 +69,19 @@ class PlantReadRepository {
     return maps.map(Zone.fromMap).toList();
   }
 
-  Future<List<PlantIndividualWithZones>> loadIndividualsWithZones() async {
+  Future<List<PlantIndividualWithZones>> loadIndividualsWithZones() {
+    return _loadIndividualsWithZones();
+  }
+
+  Future<List<PlantIndividualWithZones>> loadIndividualsWithZonesForSourceUrl(
+    String sourceUrl,
+  ) {
+    return _loadIndividualsWithZones(sourceUrl: sourceUrl);
+  }
+
+  Future<List<PlantIndividualWithZones>> _loadIndividualsWithZones({
+    String? sourceUrl,
+  }) async {
     final individualMaps = await _db.rawQuery('''
       SELECT
         i.id AS individual_id,
@@ -83,8 +95,9 @@ class PlantReadRepository {
         p.*
       FROM plant_individuals i
       JOIN plantes p ON p.id = i.variety_id
+      ${sourceUrl == null ? '' : 'WHERE p.url = ?'}
       ORDER BY i.id
-    ''');
+    ''', sourceUrl == null ? const <Object?>[] : <Object?>[sourceUrl]);
 
     final result = <PlantIndividualWithZones>[];
     for (final map in individualMaps) {

@@ -11,10 +11,16 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class MyAreaPage extends StatefulWidget {
-  const MyAreaPage({this.zones, this.individualsWithZones, super.key});
+  const MyAreaPage({
+    this.zones,
+    this.individualsWithZones,
+    this.active = true,
+    super.key,
+  });
 
   final List<Zone>? zones;
   final List<PlantIndividualWithZones>? individualsWithZones;
+  final bool active;
 
   @override
   State<MyAreaPage> createState() => _MyAreaPageState();
@@ -29,6 +35,14 @@ class _MyAreaPageState extends State<MyAreaPage> {
   void initState() {
     super.initState();
     _dataFuture = _loadData();
+  }
+
+  @override
+  void didUpdateWidget(covariant MyAreaPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.active && widget.active) {
+      _refresh();
+    }
   }
 
   Future<({List<Zone> zones, List<PlantIndividualWithZones> individuals})>
@@ -372,7 +386,11 @@ class _ZoneCard extends StatelessWidget {
 }
 
 class _ZoneThumbnail extends StatefulWidget {
-  const _ZoneThumbnail({super.key, required this.zoneId, required this.setting});
+  const _ZoneThumbnail({
+    super.key,
+    required this.zoneId,
+    required this.setting,
+  });
 
   final int zoneId;
   final String setting;

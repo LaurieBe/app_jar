@@ -316,4 +316,25 @@ void main() {
     expect(find.text('https://example.com/rosier'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('shows zone management only with a stable plant identity', (
+    tester,
+  ) async {
+    const savedPlant = Plant(
+      name: 'Rosier',
+      sourceUrl: 'https://example.test/rosier',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: MyPlantPage(plantList: [savedPlant], index: 0)),
+    );
+    expect(find.text('Zones'), findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MyPlantPage(plantList: [const Plant(name: 'Rosier')], index: 0),
+      ),
+    );
+    expect(find.text('Zones'), findsNothing);
+  });
 }

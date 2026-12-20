@@ -34,10 +34,7 @@ void main() {
 
       await tester.pumpWidget(
         const MaterialApp(
-          home: MyAreaPage(
-            zones: zones,
-            individualsWithZones: [],
-          ),
+          home: MyAreaPage(zones: zones, individualsWithZones: []),
         ),
       );
       await tester.pump();
@@ -52,26 +49,13 @@ void main() {
 
     testWidgets('displays stats row', (tester) async {
       const zones = [
-        Zone(
-          id: 1,
-          name: 'Zone 1',
-          setting: 'indoor',
-          isDefault: false,
-        ),
-        Zone(
-          id: 2,
-          name: 'Zone 2',
-          setting: 'outdoor',
-          isDefault: false,
-        ),
+        Zone(id: 1, name: 'Zone 1', setting: 'indoor', isDefault: false),
+        Zone(id: 2, name: 'Zone 2', setting: 'outdoor', isDefault: false),
       ];
 
       await tester.pumpWidget(
         MaterialApp(
-          home: MyAreaPage(
-            zones: zones,
-            individualsWithZones: const [],
-          ),
+          home: MyAreaPage(zones: zones, individualsWithZones: const []),
         ),
       );
       await tester.pump();
@@ -110,10 +94,7 @@ void main() {
     ) async {
       await tester.pumpWidget(
         const MaterialApp(
-          home: MyAreaPage(
-            zones: [],
-            individualsWithZones: [],
-          ),
+          home: MyAreaPage(zones: [], individualsWithZones: []),
         ),
       );
       await tester.pump();
@@ -124,7 +105,9 @@ void main() {
       );
     });
 
-    testWidgets('zone card shows individual count and exposure', (tester) async {
+    testWidgets('zone card shows individual count and exposure', (
+      tester,
+    ) async {
       const zone = Zone(
         id: 1,
         name: 'Serre',
@@ -157,10 +140,7 @@ void main() {
     testWidgets('has add button in app bar', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
-          home: MyAreaPage(
-            zones: [],
-            individualsWithZones: [],
-          ),
+          home: MyAreaPage(zones: [], individualsWithZones: []),
         ),
       );
       await tester.pump();
@@ -215,11 +195,35 @@ void main() {
       await tester.pump();
       expect(fileImageFinder, findsOneWidget);
       expect(
-        tester
-            .widgetList<FutureBuilder<String?>>(thumbnailFinder)
-            .first
-            .future,
+        tester.widgetList<FutureBuilder<String?>>(thumbnailFinder).first.future,
         same(initialFuture),
+      );
+    });
+
+    testWidgets('reloads data when becoming active', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: MyAreaPage(zones: [], individualsWithZones: [], active: false),
+        ),
+      );
+      await tester.pump();
+      final dataFutureFinder = find.byWidgetPredicate(
+        (widget) => widget is FutureBuilder,
+      );
+      final initialFuture = tester
+          .widget<FutureBuilder>(dataFutureFinder)
+          .future;
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: MyAreaPage(zones: [], individualsWithZones: [], active: true),
+        ),
+      );
+      await tester.pump();
+
+      expect(
+        tester.widget<FutureBuilder>(dataFutureFinder).future,
+        isNot(same(initialFuture)),
       );
     });
   });

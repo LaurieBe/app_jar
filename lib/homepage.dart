@@ -56,7 +56,7 @@ class _HomePageState extends State<HomePage> {
             onPlantSaved: model.addPlant,
             showBackButton: true,
           ),
-          const MyAreaPage(),
+          MyAreaPage(active: _selectedIndex == 2),
         ];
 
         return AnnotatedRegion<SystemUiOverlayStyle>(

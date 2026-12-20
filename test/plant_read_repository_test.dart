@@ -215,6 +215,74 @@ void main() {
       expect(results.first.zones, hasLength(1));
       expect(results.first.zones.first.name, 'My Zone');
     });
+
+    test('filters individuals by variety source URL', () async {
+      final db = await _createVersion4Database();
+      addTearDown(() => db.close());
+
+      final rosierId = await db.insert('plantes', {
+        'url': 'https://example.test/rosier',
+        'nom_complet': 'Rosier',
+      });
+      final lavandeId = await db.insert('plantes', {
+        'url': 'https://example.test/lavande',
+        'nom_complet': 'Lavande',
+      });
+      final firstRosierIndividualId = await db.insert('plant_individuals', {
+        'variety_id': rosierId,
+      });
+      final secondRosierIndividualId = await db.insert('plant_individuals', {
+        'variety_id': rosierId,
+      });
+      final lavandeIndividualId = await db.insert('plant_individuals', {
+        'variety_id': lavandeId,
+      });
+      final rosierZoneId = await db.insert('zones', {
+        'name': 'Serre',
+        'setting': 'outdoor',
+        'is_default': 0,
+      });
+      final lavandeZoneId = await db.insert('zones', {
+        'name': 'Jardin',
+        'setting': 'outdoor',
+        'is_default': 0,
+      });
+      await db.insert('plant_individual_zones', {
+        'individual_id': firstRosierIndividualId,
+        'zone_id': rosierZoneId,
+      });
+      await db.insert('plant_individual_zones', {
+        'individual_id': lavandeIndividualId,
+        'zone_id': lavandeZoneId,
+      });
+
+      final results = await PlantReadRepository(
+        db,
+      ).loadIndividualsWithZonesForSourceUrl('https://example.test/rosier');
+
+      expect(results, hasLength(2));
+      expect(
+        results.map((result) => result.individual.id),
+        containsAll([firstRosierIndividualId, secondRosierIndividualId]),
+      );
+      expect(
+        results.every(
+          (result) =>
+              result.individual.variety.sourceUrl ==
+              'https://example.test/rosier',
+        ),
+        isTrue,
+      );
+      expect(
+        results
+            .firstWhere(
+              (result) => result.individual.id == firstRosierIndividualId,
+            )
+            .zones
+            .map((zone) => zone.id),
+        [rosierZoneId],
+      );
+    });
   });
 }
 
