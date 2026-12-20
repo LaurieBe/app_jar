@@ -317,7 +317,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('shows zone management only with a stable plant identity', (
+  testWidgets('shows zone association row only with a stable plant identity', (
     tester,
   ) async {
     const savedPlant = Plant(
@@ -328,13 +328,14 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: MyPlantPage(plantList: [savedPlant], index: 0)),
     );
-    expect(find.text('Zones'), findsOneWidget);
+    expect(find.text('Zone associée'), findsOneWidget);
+    expect(find.text('Zones'), findsNothing);
 
     await tester.pumpWidget(
       MaterialApp(
         home: MyPlantPage(plantList: [const Plant(name: 'Rosier')], index: 0),
       ),
     );
-    expect(find.text('Zones'), findsNothing);
+    expect(find.text('Zone associée'), findsNothing);
   });
 }

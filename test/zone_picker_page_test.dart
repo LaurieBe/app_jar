@@ -58,5 +58,51 @@ void main() {
       expect(result, isNotNull);
       expect(result!.map((zone) => zone.id), [1, 2]);
     });
+
+    testWidgets('edits initial zones and allows an empty selection', (
+      tester,
+    ) async {
+      List<Zone>? result;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () async {
+                result = await Navigator.of(context).push<List<Zone>>(
+                  MaterialPageRoute(
+                    builder: (_) => const ZonePickerPage(
+                      zones: zones,
+                      initialSelectedZoneIds: {1},
+                    ),
+                  ),
+                );
+              },
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      final serreTile = find.ancestor(
+        of: find.text('Serre'),
+        matching: find.byType(CheckboxListTile),
+      );
+      expect(tester.widget<CheckboxListTile>(serreTile).value, isTrue);
+
+      await tester.tap(find.text('Serre'));
+      await tester.pump();
+      final confirm = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Enregistrer'),
+      );
+      expect(confirm.onPressed, isNotNull);
+      await tester.tap(find.widgetWithText(FilledButton, 'Enregistrer'));
+      await tester.pumpAndSettle();
+
+      expect(result, isNotNull);
+      expect(result, isEmpty);
+    });
   });
 }

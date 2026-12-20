@@ -9,7 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'plant.dart';
 import 'plant_data.dart';
-import 'plant_zones_section.dart';
+import 'plant_zone_association_row.dart';
 import 'widgets/plant_period_timeline.dart';
 import 'widgets/plant_thumbnail.dart';
 
@@ -26,7 +26,6 @@ class MyPlantPage extends StatelessWidget {
         plantList: plantList,
         index: index,
         showTitleHeader: true,
-        zonesSection: PlantZonesSection(plant: plantList[index]),
       ),
     );
   }
@@ -38,13 +37,11 @@ class MyPlantCaracteristics extends StatelessWidget {
     required this.plantList,
     required this.index,
     this.showTitleHeader = false,
-    this.zonesSection,
   });
 
   final List<Plant> plantList;
   final int index;
   final bool showTitleHeader;
-  final Widget? zonesSection;
 
   @override
   Widget build(BuildContext context) {
@@ -108,6 +105,8 @@ class MyPlantCaracteristics extends StatelessWidget {
           _PlantField('Type de sol', plant.soil),
           _PlantField('pH du sol', plant.ph),
           _PlantField('Arrosage', plant.watering),
+          if (showTitleHeader && plant.sourceUrl?.trim().isNotEmpty == true)
+            PlantZoneAssociationRow(plant: plant),
         ]),
       ),
       _buildSection(
@@ -189,11 +188,6 @@ class MyPlantCaracteristics extends StatelessWidget {
                   )
                 else
                   const SizedBox(height: 20),
-                if (zonesSection != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 20),
-                    child: zonesSection!,
-                  ),
                 if (metrics.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 16),

@@ -1,4 +1,5 @@
 import 'package:app_jar/plant.dart';
+import 'package:app_jar/plant_zone_association_row.dart';
 import 'package:app_jar/plant_zones_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -159,6 +160,119 @@ void main() {
       expect(find.text('Serre'), findsNothing);
     });
   });
+
+  group('PlantZoneAssociationRow', () {
+    testWidgets('displays the zones of the variety and the edit action', (
+      tester,
+    ) async {
+      final fixture = await _createFixture(
+        tester,
+        individualCount: 2,
+        zoneCount: 2,
+        links: [
+          [0, 0],
+          [1, 1],
+        ],
+      );
+      addTearDown(() => tester.runAsync(() => fixture.db.close()));
+
+      await _pumpAssociationRow(tester, fixture);
+      await _waitFor(
+        tester,
+        () =>
+            find.text('Serre').evaluate().isNotEmpty &&
+            find.text('Jardin').evaluate().isNotEmpty,
+      );
+
+      expect(find.text('Zone associée'), findsOneWidget);
+      expect(find.text('Serre'), findsOneWidget);
+      expect(find.text('Jardin'), findsOneWidget);
+      expect(find.byType(Chip), findsNWidgets(2));
+      final chip = tester.widget<Chip>(find.byType(Chip).first);
+      final chipContext = tester.element(find.byType(Chip).first);
+      final colors = Theme.of(chipContext).colorScheme;
+      expect(chip.backgroundColor, colors.secondaryContainer);
+      expect(chip.side, BorderSide.none);
+      expect(chip.elevation, 0);
+      final chipLabel = tester.widget<Text>(
+        find.descendant(
+          of: find.byType(Chip).first,
+          matching: find.byType(Text),
+        ),
+      );
+      expect(
+        chipLabel.style,
+        Theme.of(
+          chipContext,
+        ).textTheme.bodySmall?.copyWith(color: colors.onSecondaryContainer),
+      );
+      expect(find.byKey(const ValueKey('edit-plant-zones')), findsOneWidget);
+      expect(find.text('Zones'), findsNothing);
+    });
+
+    testWidgets('edits several zone links from the row', (tester) async {
+      final fixture = await _createFixture(
+        tester,
+        individualCount: 1,
+        zoneCount: 2,
+        links: [
+          [0, 0],
+        ],
+      );
+      addTearDown(() => tester.runAsync(() => fixture.db.close()));
+      var changedCount = 0;
+
+      await _pumpAssociationRow(
+        tester,
+        fixture,
+        onChanged: () => changedCount++,
+      );
+      await _waitFor(tester, () => find.text('Serre').evaluate().isNotEmpty);
+
+      await tester.tap(find.text('Serre'));
+      await tester.pumpAndSettle();
+      expect(find.text('Associer des zones'), findsOneWidget);
+      await tester.tap(find.text('Jardin'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Associer 2 zone(s)'));
+      await tester.tap(find.text('Associer 2 zone(s)'));
+      await _waitFor(tester, () => changedCount > 0);
+      await tester.pump(const Duration(seconds: 5));
+
+      var links = (await tester.runAsync(
+        () => fixture.db.query('plant_individual_zones'),
+      ))!;
+      expect(links, hasLength(2));
+
+      await tester.tap(find.byKey(const ValueKey('edit-plant-zones')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Serre'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Associer 1 zone(s)'));
+      await tester.tap(find.text('Associer 1 zone(s)'));
+      await _waitFor(tester, () => changedCount > 1);
+      await tester.pump(const Duration(seconds: 5));
+
+      links = (await tester.runAsync(
+        () => fixture.db.query('plant_individual_zones'),
+      ))!;
+      expect(links, hasLength(1));
+      expect(links.single['zone_id'], fixture.zoneIds[1]);
+
+      await tester.tap(find.byKey(const ValueKey('edit-plant-zones')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Jardin'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Enregistrer'));
+      await tester.tap(find.text('Enregistrer'));
+      await _waitFor(tester, () => changedCount > 2);
+
+      links = (await tester.runAsync(
+        () => fixture.db.query('plant_individual_zones'),
+      ))!;
+      expect(links, isEmpty);
+    });
+  });
 }
 
 typedef _Fixture = ({Database db, List<int> individualIds, List<int> zoneIds});
@@ -198,6 +312,29 @@ Future<void> _pumpSection(
       home: Scaffold(
         body: SingleChildScrollView(
           child: PlantZonesSection(
+            plant: const Plant(
+              name: 'Rosier',
+              sourceUrl: 'https://example.test/rosier',
+            ),
+            database: fixture.db,
+            onChanged: onChanged,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+Future<void> _pumpAssociationRow(
+  WidgetTester tester,
+  _Fixture fixture, {
+  VoidCallback? onChanged,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: PlantZoneAssociationRow(
             plant: const Plant(
               name: 'Rosier',
               sourceUrl: 'https://example.test/rosier',

@@ -2,16 +2,29 @@ import 'package:app_jar/zone.dart';
 import 'package:flutter/material.dart';
 
 class ZonePickerPage extends StatefulWidget {
-  const ZonePickerPage({required this.zones, super.key});
+  const ZonePickerPage({
+    required this.zones,
+    this.initialSelectedZoneIds,
+    super.key,
+  });
 
   final List<Zone> zones;
+  final Set<int>? initialSelectedZoneIds;
+
+  bool get _isEditing => initialSelectedZoneIds != null;
 
   @override
   State<ZonePickerPage> createState() => _ZonePickerPageState();
 }
 
 class _ZonePickerPageState extends State<ZonePickerPage> {
-  final Set<int> _selectedIds = {};
+  late final Set<int> _selectedIds;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedIds = Set<int>.of(widget.initialSelectedZoneIds ?? const <int>{});
+  }
 
   void _toggleSelection(int zoneId) {
     setState(() {
@@ -22,7 +35,7 @@ class _ZonePickerPageState extends State<ZonePickerPage> {
   }
 
   void _confirmSelection() {
-    if (_selectedIds.isEmpty) return;
+    if (_selectedIds.isEmpty && !widget._isEditing) return;
     final selected = widget.zones
         .where((zone) => _selectedIds.contains(zone.id))
         .toList();
@@ -71,11 +84,13 @@ class _ZonePickerPageState extends State<ZonePickerPage> {
               child: SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  onPressed: _selectedIds.isEmpty ? null : _confirmSelection,
+                  onPressed: _selectedIds.isEmpty && !widget._isEditing
+                      ? null
+                      : _confirmSelection,
                   icon: const Icon(Icons.add),
                   label: Text(
                     _selectedIds.isEmpty
-                        ? 'Associer'
+                        ? (widget._isEditing ? 'Enregistrer' : 'Associer')
                         : 'Associer ${_selectedIds.length} zone(s)',
                   ),
                 ),

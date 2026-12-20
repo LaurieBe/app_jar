@@ -31,6 +31,69 @@ class PlantWriteRepository {
     );
   }
 
+  /// Associe une zone à une variété sans exposer l’individu à l’UI.
+  Future<void> assignZoneToPlant(String sourceUrl, int zoneId) async {
+    final varietyId = await _getVarietyId(sourceUrl);
+    if (varietyId == null) {
+      throw StateError('Variété introuvable pour $sourceUrl.');
+    }
+
+    await _db.transaction((transaction) async {
+      final existingLinks = await transaction.rawQuery(
+        '''
+        SELECT i.id
+        FROM plant_individuals i
+        JOIN plant_individual_zones iz ON iz.individual_id = i.id
+        WHERE i.variety_id = ? AND iz.zone_id = ?
+        LIMIT 1
+        ''',
+        [varietyId, zoneId],
+      );
+      if (existingLinks.isNotEmpty) return;
+
+      final availableIndividuals = await transaction.rawQuery(
+        '''
+        SELECT i.id
+        FROM plant_individuals i
+        WHERE i.variety_id = ?
+          AND NOT EXISTS (
+            SELECT 1
+            FROM plant_individual_zones iz
+            WHERE iz.individual_id = i.id
+          )
+        ORDER BY i.id
+        LIMIT 1
+        ''',
+        [varietyId],
+      );
+      final individualId = availableIndividuals.isNotEmpty
+          ? (availableIndividuals.first['id'] as num).toInt()
+          : await transaction.insert('plant_individuals', {
+              'variety_id': varietyId,
+            });
+      await transaction.insert('plant_individual_zones', {
+        'individual_id': individualId,
+        'zone_id': zoneId,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    });
+  }
+
+  /// Supprime les liens entre une variété et une zone.
+  Future<void> unassignZoneFromPlant(String sourceUrl, int zoneId) async {
+    await _db.delete(
+      'plant_individual_zones',
+      where: '''
+        zone_id = ? AND individual_id IN (
+          SELECT i.id
+          FROM plant_individuals i
+          JOIN plantes p ON p.id = i.variety_id
+          WHERE p.url = ?
+        )
+      ''',
+      whereArgs: [zoneId, sourceUrl],
+    );
+  }
+
   /// Crée une nouvelle zone personnalisée.
   /// Lève [ZoneNameExistsException] si le nom existe déjà.
   Future<int> createZone({
@@ -146,6 +209,15 @@ class PlantWriteRepository {
   /// Supprime une zone. Les liens sont supprimés en cascade.
   Future<void> deleteZone(int zoneId) async {
     await _db.delete('zones', where: 'id = ?', whereArgs: [zoneId]);
+  }
+
+  Future<int?> _getVarietyId(String sourceUrl) async {
+    final rows = await _db.rawQuery(
+      'SELECT id FROM plantes WHERE url = ? LIMIT 1',
+      [sourceUrl],
+    );
+    if (rows.isEmpty) return null;
+    return (rows.first['id'] as num).toInt();
   }
 }
 

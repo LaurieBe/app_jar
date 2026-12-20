@@ -102,7 +102,11 @@ void main() {
       );
 
       expect(zoneId, greaterThan(0));
-      final zones = await db.query('zones', where: 'id = ?', whereArgs: [zoneId]);
+      final zones = await db.query(
+        'zones',
+        where: 'id = ?',
+        whereArgs: [zoneId],
+      );
       expect(zones, hasLength(1));
       expect(zones.first['name'], 'Ma Serre');
       expect(zones.first['setting'], 'outdoor');
@@ -128,7 +132,11 @@ void main() {
         soilMoisture: ['frais'],
       );
 
-      final zones = await db.query('zones', where: 'id = ?', whereArgs: [zoneId]);
+      final zones = await db.query(
+        'zones',
+        where: 'id = ?',
+        whereArgs: [zoneId],
+      );
       expect(zones.first['exposure'], '["mi-ombre","ombre"]');
       expect(zones.first['soil_moisture'], '["frais"]');
     });
@@ -161,18 +169,70 @@ void main() {
       final links = await db.query('plant_individual_zones');
       expect(links, isEmpty);
     });
-    test('createZone throws ZoneNameExistsException on duplicate name', () async {
+    test('assignZoneToPlant creates and removes a variety-zone link', () async {
       final db = await _createDatabase();
       addTearDown(() => db.close());
 
-      final repo = PlantWriteRepository(db);
-      await repo.createZone(name: 'Ma Zone', setting: 'outdoor');
+      const sourceUrl = 'https://example.test/plant';
+      final plantId = await db.insert('plantes', {
+        'url': sourceUrl,
+        'nom_complet': 'Test Plant',
+      });
+      final otherPlantId = await db.insert('plantes', {
+        'url': 'https://example.test/other',
+        'nom_complet': 'Other Plant',
+      });
+      final otherIndividualId = await db.insert('plant_individuals', {
+        'variety_id': otherPlantId,
+      });
+      final zoneId = await db.insert('zones', {
+        'name': 'Test Zone',
+        'setting': 'outdoor',
+        'is_default': 0,
+      });
+      await db.insert('plant_individual_zones', {
+        'individual_id': otherIndividualId,
+        'zone_id': zoneId,
+      });
 
-      expect(
-        () => repo.createZone(name: 'Ma Zone', setting: 'indoor'),
-        throwsA(isA<ZoneNameExistsException>()),
+      final repo = PlantWriteRepository(db);
+      await repo.assignZoneToPlant(sourceUrl, zoneId);
+      await repo.assignZoneToPlant(sourceUrl, zoneId);
+
+      var links = await db.query('plant_individual_zones');
+      expect(links, hasLength(2));
+      final plantLink = links.singleWhere(
+        (link) => link['individual_id'] != otherIndividualId,
       );
+      final individual = await db.query(
+        'plant_individuals',
+        where: 'id = ?',
+        whereArgs: [plantLink['individual_id']],
+      );
+      expect(individual.single['variety_id'], plantId);
+
+      await repo.unassignZoneFromPlant(sourceUrl, zoneId);
+
+      links = await db.query('plant_individual_zones');
+      expect(links, hasLength(1));
+      expect(links.single['individual_id'], otherIndividualId);
     });
+
+    test(
+      'createZone throws ZoneNameExistsException on duplicate name',
+      () async {
+        final db = await _createDatabase();
+        addTearDown(() => db.close());
+
+        final repo = PlantWriteRepository(db);
+        await repo.createZone(name: 'Ma Zone', setting: 'outdoor');
+
+        expect(
+          () => repo.createZone(name: 'Ma Zone', setting: 'indoor'),
+          throwsA(isA<ZoneNameExistsException>()),
+        );
+      },
+    );
   });
 }
 
