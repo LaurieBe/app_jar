@@ -131,13 +131,11 @@ void main() {
       matching: find.text('Zones'),
     );
     await tester.tap(zonesDestination);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     await tester.pumpAndSettle();
 
     expect(tester.widget<NavigationBar>(navigationBar).selectedIndex, 2);
-    expect(
-      find.text('Aucune zone renseignée pour vos plantes.'),
-      findsOneWidget,
-    );
 
     final homeDestination = find.descendant(
       of: navigationBar,

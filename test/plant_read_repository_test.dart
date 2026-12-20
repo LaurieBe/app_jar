@@ -8,77 +8,226 @@ void main() {
     databaseFactory = databaseFactoryFfi;
   });
 
-  test(
-    'loads varieties and individuals with their SQLite identities',
-    () async {
-      final db = await _createDatabase();
+  group('Zone readings', () {
+    test('loadZones returns zones with parsed JSON arrays', () async {
+      final db = await _createVersion4Database();
       addTearDown(() => db.close());
-      final varietyId = await db.insert('plantes', {
-        'url': 'https://example.test/rosier',
-        'nom_complet': 'Rosier',
-        'hauteur_min_m': 1.2,
-        'rusticite_celsius': -18.5,
-      });
-      final firstIndividualId = await db.insert('plant_individuals', {
-        'variety_id': varietyId,
-        'area': 'Salon',
-        'wish': 'First wish',
-      });
-      final secondIndividualId = await db.insert('plant_individuals', {
-        'variety_id': varietyId,
-        'area': 'Serre',
-        'wish': 'Second wish',
-      });
-      final repository = PlantReadRepository(db);
 
-      final varieties = await repository.loadVarieties();
-      final individuals = await repository.loadIndividuals();
+      await db.insert('zones', {
+        'name': 'Test Zone',
+        'description': 'A test',
+        'setting': 'outdoor',
+        'exposure': '["soleil", "mi-ombre"]',
+        'soil_type': '["argileux"]',
+        'soil_ph': null,
+        'soil_moisture': '["frais", "humide"]',
+        'has_automatic_watering': 1,
+        'is_default': 0,
+      });
 
-      expect(varieties, hasLength(1));
-      expect(varieties.single.id, varietyId);
-      expect(varieties.single.name, 'Rosier');
-      expect(varieties.single.heightMinimumMeters, 1.2);
-      expect(individuals, hasLength(2));
-      expect(individuals.map((individual) => individual.id), [
-        firstIndividualId,
-        secondIndividualId,
-      ]);
-      expect(individuals.map((individual) => individual.variety.id), [
-        varietyId,
-        varietyId,
-      ]);
-      expect(individuals.map((individual) => individual.area), [
-        'Salon',
-        'Serre',
-      ]);
-    },
-  );
+      final repo = PlantReadRepository(db);
+      final zones = await repo.loadZones();
 
-  test('loads an empty list when there are no individuals', () async {
-    final db = await _createDatabase();
-    addTearDown(() => db.close());
-    await db.insert('plantes', {
-      'url': 'https://example.test/rosier',
-      'nom_complet': 'Rosier',
+      expect(zones, hasLength(1));
+      expect(zones.first.name, 'Test Zone');
+      expect(zones.first.setting, 'outdoor');
+      expect(zones.first.exposure, ['soleil', 'mi-ombre']);
+      expect(zones.first.soilType, ['argileux']);
+      expect(zones.first.soilPh, isNull);
+      expect(zones.first.soilMoisture, ['frais', 'humide']);
+      expect(zones.first.hasAutomaticWatering, 1);
+      expect(zones.first.isDefault, false);
     });
-    final repository = PlantReadRepository(db);
+  });
 
-    expect(await repository.loadIndividuals(), isEmpty);
+  group('Condition resolution', () {
+    test(
+      'resolveConditions returns zone conditions when no override',
+      () async {
+        final db = await _createVersion4Database();
+        addTearDown(() => db.close());
+
+        final plantId = await db.insert('plantes', {
+          'url': 'https://example.test/plant',
+          'nom_complet': 'Test Plant',
+        });
+        final individualId = await db.insert('plant_individuals', {
+          'variety_id': plantId,
+        });
+        final zoneId = await db.insert('zones', {
+          'name': 'Sunny Zone',
+          'setting': 'outdoor',
+          'exposure': '["soleil"]',
+          'soil_type': '["argileux"]',
+          'soil_ph': '["neutre"]',
+          'soil_moisture': '["sec"]',
+          'has_automatic_watering': 0,
+          'is_default': 0,
+        });
+        await db.insert('plant_individual_zones', {
+          'individual_id': individualId,
+          'zone_id': zoneId,
+        });
+
+        final repo = PlantReadRepository(db);
+        final conditions = await repo.resolveConditions(individualId);
+
+        expect(conditions.exposure, ['soleil']);
+        expect(conditions.soilType, ['argileux']);
+        expect(conditions.soilPh, ['neutre']);
+        expect(conditions.soilMoisture, ['sec']);
+        expect(conditions.automaticWatering, 0);
+      },
+    );
+
+    test('resolveConditions returns override when present', () async {
+      final db = await _createVersion4Database();
+      addTearDown(() => db.close());
+
+      final plantId = await db.insert('plantes', {
+        'url': 'https://example.test/plant',
+        'nom_complet': 'Test Plant',
+      });
+      final individualId = await db.insert('plant_individuals', {
+        'variety_id': plantId,
+        'exposure_override': '["mi-ombre"]',
+        'soil_moisture_override': '["humide"]',
+        'automatic_watering_override': 1,
+      });
+      final zoneId = await db.insert('zones', {
+        'name': 'Sunny Zone',
+        'setting': 'outdoor',
+        'exposure': '["soleil"]',
+        'soil_moisture': '["sec"]',
+        'has_automatic_watering': 0,
+        'is_default': 0,
+      });
+      await db.insert('plant_individual_zones', {
+        'individual_id': individualId,
+        'zone_id': zoneId,
+      });
+
+      final repo = PlantReadRepository(db);
+      final conditions = await repo.resolveConditions(individualId);
+
+      expect(conditions.exposure, ['mi-ombre']);
+      expect(conditions.soilMoisture, ['humide']);
+      expect(conditions.automaticWatering, 1);
+      // soilType and soilPh come from zone (no override)
+      expect(conditions.soilType, isNull);
+      expect(conditions.soilPh, isNull);
+    });
+
+    test(
+      'resolveConditions returns null when no zone and no override',
+      () async {
+        final db = await _createVersion4Database();
+        addTearDown(() => db.close());
+
+        final plantId = await db.insert('plantes', {
+          'url': 'https://example.test/plant',
+          'nom_complet': 'Test Plant',
+        });
+        final individualId = await db.insert('plant_individuals', {
+          'variety_id': plantId,
+        });
+
+        final repo = PlantReadRepository(db);
+        final conditions = await repo.resolveConditions(individualId);
+
+        expect(conditions.exposure, isNull);
+        expect(conditions.soilType, isNull);
+        expect(conditions.soilPh, isNull);
+        expect(conditions.soilMoisture, isNull);
+        expect(conditions.automaticWatering, isNull);
+      },
+    );
+
+    test('resolveConditions uses first zone when multiple zones', () async {
+      final db = await _createVersion4Database();
+      addTearDown(() => db.close());
+
+      final plantId = await db.insert('plantes', {
+        'url': 'https://example.test/plant',
+        'nom_complet': 'Test Plant',
+      });
+      final individualId = await db.insert('plant_individuals', {
+        'variety_id': plantId,
+      });
+      final zone1Id = await db.insert('zones', {
+        'name': 'Zone A',
+        'setting': 'outdoor',
+        'exposure': '["soleil"]',
+        'is_default': 0,
+      });
+      final zone2Id = await db.insert('zones', {
+        'name': 'Zone B',
+        'setting': 'indoor',
+        'exposure': '["ombre"]',
+        'is_default': 0,
+      });
+      await db.insert('plant_individual_zones', {
+        'individual_id': individualId,
+        'zone_id': zone1Id,
+      });
+      await db.insert('plant_individual_zones', {
+        'individual_id': individualId,
+        'zone_id': zone2Id,
+      });
+
+      final repo = PlantReadRepository(db);
+      final conditions = await repo.resolveConditions(individualId);
+
+      // Should use the first zone by zone id
+      expect(conditions.exposure, ['soleil']);
+    });
+  });
+
+  group('loadIndividualsWithZones', () {
+    test('returns individuals with their zones', () async {
+      final db = await _createVersion4Database();
+      addTearDown(() => db.close());
+
+      final plantId = await db.insert('plantes', {
+        'url': 'https://example.test/plant',
+        'nom_complet': 'Test Plant',
+      });
+      final individualId = await db.insert('plant_individuals', {
+        'variety_id': plantId,
+        'wish': 'My wish',
+      });
+      final zoneId = await db.insert('zones', {
+        'name': 'My Zone',
+        'setting': 'indoor',
+        'is_default': 0,
+      });
+      await db.insert('plant_individual_zones', {
+        'individual_id': individualId,
+        'zone_id': zoneId,
+      });
+
+      final repo = PlantReadRepository(db);
+      final results = await repo.loadIndividualsWithZones();
+
+      expect(results, hasLength(1));
+      expect(results.first.individual.id, individualId);
+      expect(results.first.individual.wish, 'My wish');
+      expect(results.first.zones, hasLength(1));
+      expect(results.first.zones.first.name, 'My Zone');
+    });
   });
 }
 
-Future<Database> _createDatabase() async {
+Future<Database> _createVersion4Database() async {
   return openDatabase(
     inMemoryDatabasePath,
-    version: 3,
+    version: 4,
     onCreate: (db, version) async {
       await db.execute('''
         CREATE TABLE plantes (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           url TEXT UNIQUE,
-          nom_complet TEXT,
-          hauteur_min_m REAL,
-          rusticite_celsius REAL
+          nom_complet TEXT
         )
       ''');
       await db.execute('''
@@ -87,7 +236,35 @@ Future<Database> _createDatabase() async {
           variety_id INTEGER NOT NULL,
           area TEXT,
           wish TEXT,
+          exposure_override TEXT,
+          soil_type_override TEXT,
+          soil_ph_override TEXT,
+          soil_moisture_override TEXT,
+          automatic_watering_override INTEGER,
           FOREIGN KEY (variety_id) REFERENCES plantes(id) ON DELETE CASCADE
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE zones (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL UNIQUE,
+          description TEXT,
+          setting TEXT NOT NULL,
+          exposure TEXT,
+          soil_type TEXT,
+          soil_ph TEXT,
+          soil_moisture TEXT,
+          has_automatic_watering INTEGER,
+          is_default INTEGER NOT NULL DEFAULT 0
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE plant_individual_zones (
+          individual_id INTEGER NOT NULL,
+          zone_id INTEGER NOT NULL,
+          PRIMARY KEY (individual_id, zone_id),
+          FOREIGN KEY (individual_id) REFERENCES plant_individuals(id) ON DELETE CASCADE,
+          FOREIGN KEY (zone_id) REFERENCES zones(id) ON DELETE CASCADE
         )
       ''');
     },

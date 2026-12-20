@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:app_jar/plant.dart';
 import 'package:app_jar/plant_data.dart';
 import 'package:app_jar/plant_database_migration.dart';
+import 'package:app_jar/plant_zone_migration.dart';
 import 'package:app_jar/plant_individual.dart';
 import 'package:app_jar/plant_read_repository.dart';
 import 'package:app_jar/plant_variety.dart';
@@ -12,7 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 class DatabaseHelper {
-  static const _databaseVersion = 3;
+  static const _databaseVersion = 4;
 
   //Crée une instance unique de DatabaseHelper au démarrage, stockée dans _instance
   static final DatabaseHelper _instance = DatabaseHelper._internal();
@@ -73,6 +74,9 @@ class DatabaseHelper {
           await _normalizeExistingPlants(db);
           if (isPlantIndividualMigrationNeeded(oldVersion)) {
             await PlantDatabaseMigration.migrate(db);
+          }
+          if (isZoneMigrationNeeded(oldVersion)) {
+            await PlantZoneMigration.migrate(db);
           }
         }
       },

@@ -1,10 +1,13 @@
 import 'package:app_jar/area.dart';
 import 'package:app_jar/admin_page.dart';
+import 'package:app_jar/database_helper.dart';
 import 'package:app_jar/model.dart';
 import 'package:app_jar/plant.dart';
 import 'package:app_jar/plant_event_page.dart';
 import 'package:app_jar/plant_events.dart';
+import 'package:app_jar/plant_read_repository.dart';
 import 'package:app_jar/plantlistpage.dart';
+import 'package:app_jar/zone.dart';
 import 'package:app_jar/widgets/home_action_card.dart';
 import 'package:app_jar/widgets/home_event_card.dart';
 import 'package:app_jar/widgets/weather_alert_card.dart';
@@ -56,7 +59,7 @@ class _HomePageState extends State<HomePage> {
             onPlantSaved: model.addPlant,
             showBackButton: true,
           ),
-          MyAreaPage(plantList: model.plantList),
+          const _ZonesPageLoader(),
         ];
 
         return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -299,5 +302,40 @@ class _HomeContent extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _ZonesPageLoader extends StatelessWidget {
+  const _ZonesPageLoader();
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<
+      ({List<Zone> zones, List<PlantIndividualWithZones> individuals})
+    >(
+      future: _loadZonesData(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: Text('Chargement...'));
+        }
+        if (snapshot.hasError) {
+          return Center(child: Text('Erreur : ${snapshot.error}'));
+        }
+        final data = snapshot.data!;
+        return MyAreaPage(
+          zones: data.zones,
+          individualsWithZones: data.individuals,
+        );
+      },
+    );
+  }
+
+  Future<({List<Zone> zones, List<PlantIndividualWithZones> individuals})>
+  _loadZonesData() async {
+    final db = await DatabaseHelper().database;
+    final repo = PlantReadRepository(db);
+    final zones = await repo.loadZones();
+    final individuals = await repo.loadIndividualsWithZones();
+    return (zones: zones, individuals: individuals);
   }
 }

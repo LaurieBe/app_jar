@@ -1,35 +1,54 @@
-import 'package:app_jar/plant.dart';
+import 'package:animations/animations.dart';
+import 'package:app_jar/plant_read_repository.dart';
+import 'package:app_jar/zone.dart';
+import 'package:app_jar/zone_detail_page.dart';
 import 'package:flutter/material.dart';
 
 class MyAreaPage extends StatelessWidget {
-  const MyAreaPage({required this.plantList, super.key});
+  const MyAreaPage({
+    required this.zones,
+    required this.individualsWithZones,
+    super.key,
+  });
 
-  final List<Plant> plantList;
+  final List<Zone> zones;
+  final List<PlantIndividualWithZones> individualsWithZones;
 
   @override
   Widget build(BuildContext context) {
-    final groupedPlants = <String, List<Plant>>{};
-    final areaLabels = <String, String>{};
+    final indoorZones = zones.where((z) => z.setting == 'indoor').toList();
+    final outdoorZones = zones.where((z) => z.setting == 'outdoor').toList();
 
-    for (final plant in plantList) {
-      final area = plant.area?.trim();
-      if (area == null || area.isEmpty) continue;
-
-      final key = area.toLowerCase();
-      areaLabels.putIfAbsent(key, () => area);
-      groupedPlants.putIfAbsent(key, () => []).add(plant);
+    // Count individuals per zone
+    final individualCountByZone = <int, int>{};
+    final individualsWithoutZone = <PlantIndividualWithZones>[];
+    for (final iwz in individualsWithZones) {
+      if (iwz.zones.isEmpty) {
+        individualsWithoutZone.add(iwz);
+      } else {
+        for (final zone in iwz.zones) {
+          individualCountByZone[zone.id] =
+              (individualCountByZone[zone.id] ?? 0) + 1;
+        }
+      }
     }
 
-    final areas = groupedPlants.entries.toList()
-      ..sort(
-        (first, second) => areaLabels[first.key]!.toLowerCase().compareTo(
-          areaLabels[second.key]!.toLowerCase(),
-        ),
-      );
+    final totalIndividuals = individualsWithZones.length;
+    final totalZones = zones.length;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Zones')),
-      body: areas.isEmpty
+      appBar: AppBar(
+        title: const Text('Zones'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.add),
+            onPressed: () {
+              // TODO: navigate to create zone page
+            },
+          ),
+        ],
+      ),
+      body: zones.isEmpty && individualsWithoutZone.isEmpty
           ? const Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
@@ -39,26 +58,287 @@ class MyAreaPage extends StatelessWidget {
                 ),
               ),
             )
-          : ListView.separated(
-              itemCount: areas.length,
-              padding: const EdgeInsets.all(16),
-              itemBuilder: (context, index) {
-                final area = areas[index];
-                final plants = area.value;
-
-                return Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.place_outlined),
-                    title: Text(areaLabels[area.key]!),
-                    subtitle: Text(
-                      '${plants.length} plante(s) : '
-                      '${plants.map((plant) => plant.name).join(', ')}',
+          : CustomScrollView(
+              slivers: [
+                // Stats row
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    child: Row(
+                      children: [
+                        _StatChip(label: 'zones', value: totalZones),
+                        const SizedBox(width: 8),
+                        _StatChip(label: 'plantes', value: totalIndividuals),
+                      ],
                     ),
                   ),
-                );
-              },
-              separatorBuilder: (context, index) => const SizedBox(height: 8),
+                ),
+                // Indoor section
+                if (indoorZones.isNotEmpty) ...[
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Indoor',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          Text(
+                            '${indoorZones.length} zone(s)',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  ...indoorZones.map(
+                    (zone) => SliverToBoxAdapter(
+                      child: _ZoneCard(
+                        zone: zone,
+                        individualCount: individualCountByZone[zone.id] ?? 0,
+                        allIndividuals: individualsWithZones,
+                      ),
+                    ),
+                  ),
+                ],
+                // Outdoor section
+                if (outdoorZones.isNotEmpty) ...[
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Outdoor',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          Text(
+                            '${outdoorZones.length} zone(s)',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  ...outdoorZones.map(
+                    (zone) => SliverToBoxAdapter(
+                      child: _ZoneCard(
+                        zone: zone,
+                        individualCount: individualCountByZone[zone.id] ?? 0,
+                        allIndividuals: individualsWithZones,
+                      ),
+                    ),
+                  ),
+                ],
+                // Sans zone section
+                if (individualsWithoutZone.isNotEmpty) ...[
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                      child: Text(
+                        'Sans zone',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: _NoZoneCard(individuals: individualsWithoutZone),
+                  ),
+                ],
+                const SliverToBoxAdapter(child: SizedBox(height: 24)),
+              ],
             ),
+    );
+  }
+}
+
+class _StatChip extends StatelessWidget {
+  const _StatChip({required this.label, required this.value});
+
+  final String label;
+  final int value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.primaryContainer,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '$value',
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              color: Theme.of(context).colorScheme.onPrimaryContainer,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onPrimaryContainer,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ZoneCard extends StatelessWidget {
+  const _ZoneCard({
+    required this.zone,
+    required this.individualCount,
+    required this.allIndividuals,
+  });
+
+  final Zone zone;
+  final int individualCount;
+  final List<PlantIndividualWithZones> allIndividuals;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    // Get individuals for this zone
+    final zoneIndividuals = allIndividuals
+        .where((iwz) => iwz.zones.any((z) => z.id == zone.id))
+        .toList();
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: OpenContainer(
+        closedColor: colors.surfaceContainerLowest,
+        closedElevation: 0,
+        closedShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+        ),
+        openBuilder: (context, closedContainer) {
+          return ZoneDetailPage(zone: zone, individuals: zoneIndividuals);
+        },
+        closedBuilder: (context, openContainer) {
+          return InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: openContainer,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Row(
+                children: [
+                  // Thumbnail placeholder
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: colors.primaryContainer,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      zone.setting == 'indoor'
+                          ? Icons.home_outlined
+                          : Icons.park_outlined,
+                      color: colors.onPrimaryContainer,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          zone.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodyLarge,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '$individualCount individu(s)',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: colors.onSurfaceVariant),
+                        ),
+                        if (zone.exposure != null &&
+                            zone.exposure!.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            zone.exposure!.join(', '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: colors.primary),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _NoZoneCard extends StatelessWidget {
+  const _NoZoneCard({required this.individuals});
+
+  final List<PlantIndividualWithZones> individuals;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.help_outline, color: colors.onSurfaceVariant),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${individuals.length} individu(s) sans zone',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ...individuals
+                  .take(5)
+                  .map(
+                    (iwz) => Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Text(
+                        iwz.individual.variety.name,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  ),
+              if (individuals.length > 5)
+                Text(
+                  '... et ${individuals.length - 5} autre(s)',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
